@@ -1,0 +1,1607 @@
+[
+  {
+    "id": "ex-001",
+    "name_ru": "Жим лёжа",
+    "name_latin": "Bench press",
+    "aliases": [
+      "bench press",
+      "жим штанги лёжа"
+    ],
+    "primary": [
+      "pectoralis-major"
+    ],
+    "synergists": [
+      "triceps-brachii",
+      "deltoid-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi",
+      "deltoid-posterior"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-002",
+    "name_ru": "Жим гантелей лёжа",
+    "name_latin": "Dumbbell bench press",
+    "aliases": [
+      "гантели лёжа"
+    ],
+    "primary": [
+      "pectoralis-major"
+    ],
+    "synergists": [
+      "triceps-brachii",
+      "deltoid-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi",
+      "deltoid-posterior"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-003",
+    "name_ru": "Жим гантелей на наклонной",
+    "name_latin": "Incline dumbbell press",
+    "aliases": [
+      "наклонный жим"
+    ],
+    "primary": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "synergists": [
+      "triceps-brachii",
+      "serratus-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi",
+      "deltoid-posterior"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-004",
+    "name_ru": "Жим штанги на наклонной",
+    "name_latin": "Incline bench press",
+    "aliases": [],
+    "primary": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "synergists": [
+      "triceps-brachii",
+      "serratus-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi",
+      "deltoid-posterior"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-005",
+    "name_ru": "Жим в тренажёре",
+    "name_latin": "Machine chest press",
+    "aliases": [],
+    "primary": [
+      "pectoralis-major"
+    ],
+    "synergists": [
+      "triceps-brachii",
+      "deltoid-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi",
+      "deltoid-posterior"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-006",
+    "name_ru": "Разводка гантелей лёжа",
+    "name_latin": "Dumbbell fly",
+    "aliases": [
+      "разводка лёжа"
+    ],
+    "primary": [
+      "pectoralis-major"
+    ],
+    "synergists": [
+      "deltoid-anterior",
+      "serratus-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi",
+      "deltoid-posterior"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-007",
+    "name_ru": "Разводка в кроссовере",
+    "name_latin": "Cable crossover",
+    "aliases": [
+      "кроссовер"
+    ],
+    "primary": [
+      "pectoralis-major"
+    ],
+    "synergists": [
+      "deltoid-anterior",
+      "serratus-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi",
+      "deltoid-posterior"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-008",
+    "name_ru": "Сведение рук в тренажёре",
+    "name_latin": "Pec deck",
+    "aliases": [],
+    "primary": [
+      "pectoralis-major"
+    ],
+    "synergists": [
+      "deltoid-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi",
+      "deltoid-posterior"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-009",
+    "name_ru": "Отжимания от пола",
+    "name_latin": "Push-up",
+    "aliases": [],
+    "primary": [
+      "pectoralis-major"
+    ],
+    "synergists": [
+      "triceps-brachii",
+      "deltoid-anterior",
+      "serratus-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi",
+      "deltoid-posterior"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-010",
+    "name_ru": "Отжимания на брусьях",
+    "name_latin": "Parallel bar dip",
+    "aliases": [],
+    "primary": [
+      "pectoralis-major",
+      "triceps-brachii"
+    ],
+    "synergists": [
+      "deltoid-anterior",
+      "serratus-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi",
+      "deltoid-posterior"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-011",
+    "name_ru": "Пулловер с гантелью",
+    "name_latin": "Dumbbell pullover",
+    "aliases": [],
+    "primary": [
+      "pectoralis-major",
+      "latissimus-dorsi"
+    ],
+    "synergists": [
+      "teres-major",
+      "triceps-brachii",
+      "serratus-anterior"
+    ],
+    "antagonists": [
+      "deltoid-anterior",
+      "deltoid-posterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-012",
+    "name_ru": "Французский жим",
+    "name_latin": "Lying triceps extension",
+    "aliases": [],
+    "primary": [
+      "triceps-brachii"
+    ],
+    "synergists": [
+      "deltoid-anterior"
+    ],
+    "antagonists": [
+      "biceps-brachii"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-013",
+    "name_ru": "Разгибание рук на блоке",
+    "name_latin": "Cable triceps pushdown",
+    "aliases": [],
+    "primary": [
+      "triceps-brachii"
+    ],
+    "synergists": [
+      "deltoid-anterior"
+    ],
+    "antagonists": [
+      "biceps-brachii"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-014",
+    "name_ru": "Разгибание руки из-за головы",
+    "name_latin": "Overhead triceps extension",
+    "aliases": [],
+    "primary": [
+      "triceps-brachii"
+    ],
+    "synergists": [
+      "deltoid-anterior"
+    ],
+    "antagonists": [
+      "biceps-brachii"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-015",
+    "name_ru": "Жим узким хватом",
+    "name_latin": "Close-grip bench press",
+    "aliases": [],
+    "primary": [
+      "triceps-brachii",
+      "pectoralis-major"
+    ],
+    "synergists": [
+      "deltoid-anterior"
+    ],
+    "antagonists": [
+      "biceps-brachii"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-016",
+    "name_ru": "Алмазные отжимания",
+    "name_latin": "Diamond push-up",
+    "aliases": [],
+    "primary": [
+      "triceps-brachii",
+      "pectoralis-major"
+    ],
+    "synergists": [
+      "deltoid-anterior"
+    ],
+    "antagonists": [
+      "biceps-brachii"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-017",
+    "name_ru": "Подтягивания широким хватом",
+    "name_latin": "Wide-grip pull-up",
+    "aliases": [],
+    "primary": [
+      "latissimus-dorsi"
+    ],
+    "synergists": [
+      "biceps-brachii",
+      "brachialis",
+      "teres-major"
+    ],
+    "antagonists": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-018",
+    "name_ru": "Подтягивания обратным хватом",
+    "name_latin": "Chin-up",
+    "aliases": [],
+    "primary": [
+      "latissimus-dorsi",
+      "biceps-brachii"
+    ],
+    "synergists": [
+      "brachialis",
+      "teres-major"
+    ],
+    "antagonists": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-019",
+    "name_ru": "Тяга верхнего блока",
+    "name_latin": "Lat pulldown",
+    "aliases": [],
+    "primary": [
+      "latissimus-dorsi"
+    ],
+    "synergists": [
+      "biceps-brachii",
+      "brachialis",
+      "teres-major"
+    ],
+    "antagonists": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-020",
+    "name_ru": "Тяга горизонтального блока",
+    "name_latin": "Seated cable row",
+    "aliases": [],
+    "primary": [
+      "latissimus-dorsi",
+      "rhomboids"
+    ],
+    "synergists": [
+      "biceps-brachii",
+      "deltoid-posterior",
+      "trapezius"
+    ],
+    "antagonists": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-021",
+    "name_ru": "Тяга штанги в наклоне",
+    "name_latin": "Bent-over row",
+    "aliases": [],
+    "primary": [
+      "latissimus-dorsi",
+      "rhomboids"
+    ],
+    "synergists": [
+      "biceps-brachii",
+      "deltoid-posterior",
+      "erector-spinae"
+    ],
+    "antagonists": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-022",
+    "name_ru": "Тяга гантели одной рукой",
+    "name_latin": "One-arm dumbbell row",
+    "aliases": [],
+    "primary": [
+      "latissimus-dorsi"
+    ],
+    "synergists": [
+      "biceps-brachii",
+      "teres-major",
+      "deltoid-posterior"
+    ],
+    "antagonists": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-023",
+    "name_ru": "Тяга Т-грифа",
+    "name_latin": "T-bar row",
+    "aliases": [],
+    "primary": [
+      "latissimus-dorsi",
+      "rhomboids"
+    ],
+    "synergists": [
+      "biceps-brachii",
+      "deltoid-posterior",
+      "erector-spinae"
+    ],
+    "antagonists": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-024",
+    "name_ru": "Шраги со штангой",
+    "name_latin": "Barbell shrug",
+    "aliases": [],
+    "primary": [
+      "trapezius"
+    ],
+    "synergists": [
+      "forearm-flexors"
+    ],
+    "antagonists": [
+      "latissimus-dorsi"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-025",
+    "name_ru": "Обратная бабочка",
+    "name_latin": "Reverse pec deck",
+    "aliases": [],
+    "primary": [
+      "deltoid-posterior",
+      "rhomboids"
+    ],
+    "synergists": [
+      "infraspinatus",
+      "trapezius"
+    ],
+    "antagonists": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-026",
+    "name_ru": "Подъём штанги на бицепс",
+    "name_latin": "Barbell curl",
+    "aliases": [],
+    "primary": [
+      "biceps-brachii"
+    ],
+    "synergists": [
+      "brachialis",
+      "forearm-flexors"
+    ],
+    "antagonists": [
+      "triceps-brachii"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-027",
+    "name_ru": "Подъём гантелей на бицепс",
+    "name_latin": "Dumbbell curl",
+    "aliases": [],
+    "primary": [
+      "biceps-brachii"
+    ],
+    "synergists": [
+      "brachialis",
+      "forearm-flexors"
+    ],
+    "antagonists": [
+      "triceps-brachii"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-028",
+    "name_ru": "Молотковые сгибания",
+    "name_latin": "Hammer curl",
+    "aliases": [],
+    "primary": [
+      "brachialis",
+      "biceps-brachii"
+    ],
+    "synergists": [
+      "forearm-flexors"
+    ],
+    "antagonists": [
+      "triceps-brachii"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-029",
+    "name_ru": "Сгибания на скамье Скотта",
+    "name_latin": "Preacher curl",
+    "aliases": [],
+    "primary": [
+      "biceps-brachii"
+    ],
+    "synergists": [
+      "brachialis",
+      "forearm-flexors"
+    ],
+    "antagonists": [
+      "triceps-brachii"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-030",
+    "name_ru": "Концентрированные сгибания",
+    "name_latin": "Concentration curl",
+    "aliases": [],
+    "primary": [
+      "biceps-brachii"
+    ],
+    "synergists": [
+      "brachialis",
+      "forearm-flexors"
+    ],
+    "antagonists": [
+      "triceps-brachii"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-031",
+    "name_ru": "Сгибание рук на нижнем блоке",
+    "name_latin": "Cable curl",
+    "aliases": [],
+    "primary": [
+      "biceps-brachii"
+    ],
+    "synergists": [
+      "brachialis",
+      "forearm-flexors"
+    ],
+    "antagonists": [
+      "triceps-brachii"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-032",
+    "name_ru": "Жим штанги стоя",
+    "name_latin": "Overhead press",
+    "aliases": [],
+    "primary": [
+      "deltoid-lateral",
+      "deltoid-anterior"
+    ],
+    "synergists": [
+      "triceps-brachii",
+      "trapezius",
+      "serratus-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-033",
+    "name_ru": "Жим гантелей сидя",
+    "name_latin": "Seated dumbbell press",
+    "aliases": [],
+    "primary": [
+      "deltoid-lateral",
+      "deltoid-anterior"
+    ],
+    "synergists": [
+      "triceps-brachii",
+      "trapezius",
+      "serratus-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-034",
+    "name_ru": "Подъём гантелей через стороны",
+    "name_latin": "Lateral raise",
+    "aliases": [],
+    "primary": [
+      "deltoid-lateral"
+    ],
+    "synergists": [
+      "trapezius",
+      "serratus-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-035",
+    "name_ru": "Подъём гантелей перед собой",
+    "name_latin": "Front raise",
+    "aliases": [],
+    "primary": [
+      "deltoid-anterior"
+    ],
+    "synergists": [
+      "deltoid-lateral",
+      "serratus-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-036",
+    "name_ru": "Разведение гантелей в наклоне",
+    "name_latin": "Rear delt fly",
+    "aliases": [],
+    "primary": [
+      "deltoid-posterior"
+    ],
+    "synergists": [
+      "rhomboids",
+      "infraspinatus"
+    ],
+    "antagonists": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-037",
+    "name_ru": "Тяга штанги к подбородку",
+    "name_latin": "Upright row",
+    "aliases": [],
+    "primary": [
+      "deltoid-lateral",
+      "trapezius"
+    ],
+    "synergists": [
+      "biceps-brachii",
+      "forearm-flexors"
+    ],
+    "antagonists": [
+      "latissimus-dorsi"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-038",
+    "name_ru": "Внешняя ротация плеча",
+    "name_latin": "External rotation",
+    "aliases": [],
+    "primary": [
+      "infraspinatus"
+    ],
+    "synergists": [
+      "deltoid-posterior",
+      "rhomboids"
+    ],
+    "antagonists": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-039",
+    "name_ru": "Планка",
+    "name_latin": "Plank",
+    "aliases": [],
+    "primary": [
+      "rectus-abdominis",
+      "external-oblique"
+    ],
+    "synergists": [
+      "serratus-anterior",
+      "gluteus-maximus",
+      "erector-spinae"
+    ],
+    "antagonists": [
+      "erector-spinae"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-040",
+    "name_ru": "Скручивания",
+    "name_latin": "Crunch",
+    "aliases": [],
+    "primary": [
+      "rectus-abdominis"
+    ],
+    "synergists": [
+      "external-oblique",
+      "iliopsoas"
+    ],
+    "antagonists": [
+      "erector-spinae"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-041",
+    "name_ru": "Подъём ног лёжа",
+    "name_latin": "Lying leg raise",
+    "aliases": [],
+    "primary": [
+      "rectus-abdominis",
+      "iliopsoas"
+    ],
+    "synergists": [
+      "external-oblique"
+    ],
+    "antagonists": [
+      "erector-spinae"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-042",
+    "name_ru": "Русские скручивания",
+    "name_latin": "Russian twist",
+    "aliases": [],
+    "primary": [
+      "external-oblique",
+      "rectus-abdominis"
+    ],
+    "synergists": [
+      "iliopsoas"
+    ],
+    "antagonists": [
+      "erector-spinae"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-043",
+    "name_ru": "Боковая планка",
+    "name_latin": "Side plank",
+    "aliases": [],
+    "primary": [
+      "external-oblique"
+    ],
+    "synergists": [
+      "gluteus-medius",
+      "rectus-abdominis"
+    ],
+    "antagonists": [
+      "erector-spinae"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-044",
+    "name_ru": "Гиперэкстензия",
+    "name_latin": "Back extension",
+    "aliases": [],
+    "primary": [
+      "erector-spinae",
+      "gluteus-maximus"
+    ],
+    "synergists": [
+      "hamstrings"
+    ],
+    "antagonists": [
+      "rectus-abdominis"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-045",
+    "name_ru": "Приседания со штангой",
+    "name_latin": "Barbell squat",
+    "aliases": [],
+    "primary": [
+      "quadriceps",
+      "gluteus-maximus"
+    ],
+    "synergists": [
+      "hamstrings",
+      "rectus-abdominis",
+      "erector-spinae",
+      "adductors"
+    ],
+    "antagonists": [
+      "iliopsoas"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-046",
+    "name_ru": "Фронтальные приседания",
+    "name_latin": "Front squat",
+    "aliases": [],
+    "primary": [
+      "quadriceps"
+    ],
+    "synergists": [
+      "gluteus-maximus",
+      "rectus-abdominis",
+      "erector-spinae",
+      "adductors"
+    ],
+    "antagonists": [
+      "hamstrings"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-047",
+    "name_ru": "Гоблет-приседания",
+    "name_latin": "Goblet squat",
+    "aliases": [],
+    "primary": [
+      "quadriceps",
+      "gluteus-maximus"
+    ],
+    "synergists": [
+      "rectus-abdominis",
+      "adductors"
+    ],
+    "antagonists": [
+      "hamstrings"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-048",
+    "name_ru": "Жим ногами",
+    "name_latin": "Leg press",
+    "aliases": [],
+    "primary": [
+      "quadriceps",
+      "gluteus-maximus"
+    ],
+    "synergists": [
+      "adductors",
+      "hamstrings"
+    ],
+    "antagonists": [
+      "iliopsoas"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-049",
+    "name_ru": "Разгибание ног в тренажёре",
+    "name_latin": "Leg extension",
+    "aliases": [],
+    "primary": [
+      "quadriceps"
+    ],
+    "synergists": [
+      "iliopsoas"
+    ],
+    "antagonists": [
+      "hamstrings"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-050",
+    "name_ru": "Сгибание ног лёжа",
+    "name_latin": "Lying leg curl",
+    "aliases": [],
+    "primary": [
+      "hamstrings"
+    ],
+    "synergists": [
+      "gastrocnemius",
+      "gluteus-maximus"
+    ],
+    "antagonists": [
+      "quadriceps"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-051",
+    "name_ru": "Румынская тяга",
+    "name_latin": "Romanian deadlift",
+    "aliases": [],
+    "primary": [
+      "hamstrings",
+      "gluteus-maximus"
+    ],
+    "synergists": [
+      "erector-spinae",
+      "trapezius"
+    ],
+    "antagonists": [
+      "quadriceps"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-052",
+    "name_ru": "Становая тяга",
+    "name_latin": "Deadlift",
+    "aliases": [],
+    "primary": [
+      "gluteus-maximus",
+      "hamstrings",
+      "erector-spinae"
+    ],
+    "synergists": [
+      "trapezius",
+      "latissimus-dorsi",
+      "forearm-flexors"
+    ],
+    "antagonists": [
+      "quadriceps"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-053",
+    "name_ru": "Становая тяга сумо",
+    "name_latin": "Sumo deadlift",
+    "aliases": [],
+    "primary": [
+      "adductors",
+      "gluteus-maximus",
+      "quadriceps"
+    ],
+    "synergists": [
+      "erector-spinae",
+      "hamstrings"
+    ],
+    "antagonists": [
+      "iliopsoas"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-054",
+    "name_ru": "Выпады вперёд",
+    "name_latin": "Forward lunge",
+    "aliases": [],
+    "primary": [
+      "quadriceps",
+      "gluteus-maximus"
+    ],
+    "synergists": [
+      "gluteus-medius",
+      "hamstrings",
+      "rectus-abdominis"
+    ],
+    "antagonists": [
+      "iliopsoas"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-055",
+    "name_ru": "Болгарские выпады",
+    "name_latin": "Bulgarian split squat",
+    "aliases": [],
+    "primary": [
+      "quadriceps",
+      "gluteus-maximus"
+    ],
+    "synergists": [
+      "gluteus-medius",
+      "hamstrings",
+      "rectus-abdominis"
+    ],
+    "antagonists": [
+      "iliopsoas"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-056",
+    "name_ru": "Шаги на платформу",
+    "name_latin": "Step-up",
+    "aliases": [],
+    "primary": [
+      "quadriceps",
+      "gluteus-maximus"
+    ],
+    "synergists": [
+      "gluteus-medius",
+      "hamstrings"
+    ],
+    "antagonists": [
+      "iliopsoas"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-057",
+    "name_ru": "Ягодичный мост",
+    "name_latin": "Glute bridge",
+    "aliases": [],
+    "primary": [
+      "gluteus-maximus"
+    ],
+    "synergists": [
+      "hamstrings",
+      "rectus-abdominis"
+    ],
+    "antagonists": [
+      "iliopsoas"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-058",
+    "name_ru": "Ягодичный мост со штангой",
+    "name_latin": "Hip thrust",
+    "aliases": [],
+    "primary": [
+      "gluteus-maximus"
+    ],
+    "synergists": [
+      "hamstrings",
+      "rectus-abdominis"
+    ],
+    "antagonists": [
+      "iliopsoas"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-059",
+    "name_ru": "Отведение бедра в тренажёре",
+    "name_latin": "Hip abduction",
+    "aliases": [],
+    "primary": [
+      "gluteus-medius"
+    ],
+    "synergists": [
+      "gluteus-maximus"
+    ],
+    "antagonists": [
+      "adductors"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-060",
+    "name_ru": "Приведение бедра в тренажёре",
+    "name_latin": "Hip adduction",
+    "aliases": [],
+    "primary": [
+      "adductors"
+    ],
+    "synergists": [
+      "quadriceps"
+    ],
+    "antagonists": [
+      "gluteus-medius"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-061",
+    "name_ru": "Подъём на носки стоя",
+    "name_latin": "Standing calf raise",
+    "aliases": [],
+    "primary": [
+      "gastrocnemius"
+    ],
+    "synergists": [
+      "soleus"
+    ],
+    "antagonists": [
+      "tibialis-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-062",
+    "name_ru": "Подъём на носки сидя",
+    "name_latin": "Seated calf raise",
+    "aliases": [],
+    "primary": [
+      "soleus"
+    ],
+    "synergists": [
+      "gastrocnemius"
+    ],
+    "antagonists": [
+      "tibialis-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-063",
+    "name_ru": "Подъём носков стоя",
+    "name_latin": "Tibialis raise",
+    "aliases": [],
+    "primary": [
+      "tibialis-anterior"
+    ],
+    "synergists": [
+      "quadriceps"
+    ],
+    "antagonists": [
+      "gastrocnemius"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-064",
+    "name_ru": "Обратные сгибания на бицепс",
+    "name_latin": "Reverse curl",
+    "aliases": [],
+    "primary": [
+      "brachialis",
+      "forearm-flexors"
+    ],
+    "synergists": [
+      "biceps-brachii"
+    ],
+    "antagonists": [
+      "triceps-brachii"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-065",
+    "name_ru": "Сгибание запястий со штангой",
+    "name_latin": "Wrist curl",
+    "aliases": [],
+    "primary": [
+      "forearm-flexors"
+    ],
+    "synergists": [
+      "biceps-brachii"
+    ],
+    "antagonists": [
+      "forearm-extensors"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-066",
+    "name_ru": "Разгибание запястий со штангой",
+    "name_latin": "Wrist extension",
+    "aliases": [],
+    "primary": [
+      "forearm-extensors"
+    ],
+    "synergists": [
+      "brachialis"
+    ],
+    "antagonists": [
+      "forearm-flexors"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-067",
+    "name_ru": "Фермерская прогулка",
+    "name_latin": "Farmer walk",
+    "aliases": [],
+    "primary": [
+      "forearm-flexors",
+      "trapezius"
+    ],
+    "synergists": [
+      "erector-spinae",
+      "gluteus-maximus"
+    ],
+    "antagonists": [
+      "pectoralis-major"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-068",
+    "name_ru": "Тяга каната к лицу",
+    "name_latin": "Face pull",
+    "aliases": [],
+    "primary": [
+      "deltoid-posterior",
+      "trapezius"
+    ],
+    "synergists": [
+      "infraspinatus",
+      "rhomboids"
+    ],
+    "antagonists": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-069",
+    "name_ru": "Тяга прямыми руками на блоке",
+    "name_latin": "Straight-arm pulldown",
+    "aliases": [],
+    "primary": [
+      "latissimus-dorsi"
+    ],
+    "synergists": [
+      "teres-major",
+      "serratus-anterior"
+    ],
+    "antagonists": [
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-070",
+    "name_ru": "Пулловер на верхнем блоке",
+    "name_latin": "Cable pullover",
+    "aliases": [],
+    "primary": [
+      "latissimus-dorsi"
+    ],
+    "synergists": [
+      "teres-major",
+      "serratus-anterior"
+    ],
+    "antagonists": [
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-071",
+    "name_ru": "Тяга штанги к поясу обратным хватом",
+    "name_latin": "Underhand barbell row",
+    "aliases": [],
+    "primary": [
+      "latissimus-dorsi"
+    ],
+    "synergists": [
+      "biceps-brachii",
+      "brachialis",
+      "rhomboids"
+    ],
+    "antagonists": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-072",
+    "name_ru": "Разгибание спины на римском стуле",
+    "name_latin": "Roman chair extension",
+    "aliases": [],
+    "primary": [
+      "erector-spinae",
+      "gluteus-maximus"
+    ],
+    "synergists": [
+      "hamstrings"
+    ],
+    "antagonists": [
+      "rectus-abdominis"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-073",
+    "name_ru": "Подъём коленей в висе",
+    "name_latin": "Hanging knee raise",
+    "aliases": [],
+    "primary": [
+      "rectus-abdominis",
+      "iliopsoas"
+    ],
+    "synergists": [
+      "external-oblique",
+      "forearm-flexors"
+    ],
+    "antagonists": [
+      "erector-spinae"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-074",
+    "name_ru": "Жим в Смите лёжа",
+    "name_latin": "Жим в Смите лёжа",
+    "aliases": [],
+    "primary": [
+      "pectoralis-major"
+    ],
+    "synergists": [
+      "triceps-brachii",
+      "deltoid-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi",
+      "deltoid-posterior"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-075",
+    "name_ru": "Жим в Смите под наклоном",
+    "name_latin": "Жим в Смите под наклоном",
+    "aliases": [],
+    "primary": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "synergists": [
+      "triceps-brachii"
+    ],
+    "antagonists": [
+      "latissimus-dorsi",
+      "deltoid-posterior"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-076",
+    "name_ru": "Отжимания с упором на колени",
+    "name_latin": "Отжимания с упором на колени",
+    "aliases": [],
+    "primary": [
+      "pectoralis-major"
+    ],
+    "synergists": [
+      "triceps-brachii",
+      "deltoid-anterior"
+    ],
+    "antagonists": [
+      "latissimus-dorsi",
+      "deltoid-posterior"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-077",
+    "name_ru": "Отжимания с узкой постановкой рук",
+    "name_latin": "Отжимания с узкой постановкой рук",
+    "aliases": [],
+    "primary": [
+      "triceps-brachii",
+      "pectoralis-major"
+    ],
+    "synergists": [
+      "deltoid-anterior"
+    ],
+    "antagonists": [
+      "biceps-brachii"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-078",
+    "name_ru": "Тяга верхнего блока узким хватом",
+    "name_latin": "Тяга верхнего блока узким хватом",
+    "aliases": [],
+    "primary": [
+      "latissimus-dorsi"
+    ],
+    "synergists": [
+      "biceps-brachii",
+      "teres-major"
+    ],
+    "antagonists": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-079",
+    "name_ru": "Тяга гантелей на наклонной скамье",
+    "name_latin": "Тяга гантелей на наклонной скамье",
+    "aliases": [],
+    "primary": [
+      "rhomboids",
+      "latissimus-dorsi"
+    ],
+    "synergists": [
+      "deltoid-posterior",
+      "biceps-brachii"
+    ],
+    "antagonists": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-080",
+    "name_ru": "Разведение в тренажёре на заднюю дельту",
+    "name_latin": "Разведение в тренажёре на заднюю дельту",
+    "aliases": [],
+    "primary": [
+      "deltoid-posterior"
+    ],
+    "synergists": [
+      "rhomboids",
+      "infraspinatus"
+    ],
+    "antagonists": [
+      "pectoralis-major",
+      "deltoid-anterior"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-081",
+    "name_ru": "Подъём гантелей Y-разведением",
+    "name_latin": "Подъём гантелей Y-разведением",
+    "aliases": [],
+    "primary": [
+      "trapezius",
+      "deltoid-lateral"
+    ],
+    "synergists": [
+      "serratus-anterior",
+      "deltoid-posterior"
+    ],
+    "antagonists": [
+      "pectoralis-major"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-082",
+    "name_ru": "Сгибание рук на наклонной скамье",
+    "name_latin": "Сгибание рук на наклонной скамье",
+    "aliases": [],
+    "primary": [
+      "biceps-brachii"
+    ],
+    "synergists": [
+      "brachialis",
+      "forearm-flexors"
+    ],
+    "antagonists": [
+      "triceps-brachii"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-083",
+    "name_ru": "Разгибание рук с канатом",
+    "name_latin": "Разгибание рук с канатом",
+    "aliases": [],
+    "primary": [
+      "triceps-brachii"
+    ],
+    "synergists": [
+      "deltoid-anterior"
+    ],
+    "antagonists": [
+      "biceps-brachii"
+    ],
+    "view": "back",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-084",
+    "name_ru": "Приседания с паузой",
+    "name_latin": "Приседания с паузой",
+    "aliases": [],
+    "primary": [
+      "quadriceps",
+      "gluteus-maximus"
+    ],
+    "synergists": [
+      "adductors",
+      "erector-spinae",
+      "rectus-abdominis"
+    ],
+    "antagonists": [
+      "iliopsoas"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  },
+  {
+    "id": "ex-085",
+    "name_ru": "Жим ногами узкой постановкой",
+    "name_latin": "Жим ногами узкой постановкой",
+    "aliases": [],
+    "primary": [
+      "quadriceps"
+    ],
+    "synergists": [
+      "gluteus-maximus"
+    ],
+    "antagonists": [
+      "hamstrings"
+    ],
+    "view": "front",
+    "category": "Силовые"
+  }
+]

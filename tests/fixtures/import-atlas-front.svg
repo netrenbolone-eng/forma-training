@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg [<!ENTITY harmless "fixture">]>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" onload="alert('x')">
+  <script>alert('bad')</script>
+  <image href="https://example.invalid/remote.png" width="10" height="10" />
+  <g transform="translate(1 2)" id="muscle-pectoralis-major" fill="#ff0000" onclick="alert('x')"><path d="M1 1 L20 1 L20 20 Z" /></g>
+</svg>
