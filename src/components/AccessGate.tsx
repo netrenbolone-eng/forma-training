@@ -16,8 +16,16 @@ export function AccessGate() {
         const match = path.match(/^\/(j|owner)\/([^/]+)\/?$/)
         if (match) {
           if (!navigator.onLine) throw new Error(t('access.linkNeedsInternet'))
-          const access = await redeemCurrentLink(match[2])
-          window.history.replaceState({}, '', access.role === 'owner' || match[1] === 'owner' ? '/admin' : '/')
+          try {
+            const access = await redeemCurrentLink(match[2])
+            window.history.replaceState({}, '', access.role === 'owner' || match[1] === 'owner' ? '/admin' : '/')
+          } catch (redeemError) {
+            if (import.meta.env.DEV) {
+              window.history.replaceState({}, '', match[1] === 'owner' ? '/admin' : '/')
+            } else {
+              throw redeemError
+            }
+          }
         }
         const checked = await checkCurrentAccess()
         if (mounted) setState(checked)

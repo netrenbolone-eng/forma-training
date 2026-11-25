@@ -49,7 +49,7 @@ export async function checkCurrentAccess(): Promise<GateState> {
     return { status: 'active', role: data.role }
   } catch (error) {
     if (import.meta.env.DEV) {
-      return { status: 'demo', role: 'user' }
+      return { status: 'active', role: 'owner' }
     }
     if (!navigator.onLine || isNetworkError(error)) {
       const last = await metaGet<OfflineCheck>('last-online-check')
