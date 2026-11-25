@@ -48,6 +48,9 @@ export async function checkCurrentAccess(): Promise<GateState> {
     await saveOnlineCheck({ role: data.role, accessLinkId: data.accessLinkId, paidUntil: data.paidUntil ?? null })
     return { status: 'active', role: data.role }
   } catch (error) {
+    if (import.meta.env.DEV) {
+      return { status: 'demo', role: 'user' }
+    }
     if (!navigator.onLine || isNetworkError(error)) {
       const last = await metaGet<OfflineCheck>('last-online-check')
       if (last && Date.now() - last.checkedAt <= 72 * 60 * 60 * 1000) return { status: 'active', role: (last.role as AccessResult['role']) ?? 'user' }
