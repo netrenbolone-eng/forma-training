@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4'
 
 export const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': Deno.env.get('APP_BASE_URL') ?? '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-bootstrap-secret',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
@@ -16,7 +16,17 @@ export function preflight(req: Request) {
 
 export function adminClient(): SupabaseClient {
   const url = Deno.env.get('SUPABASE_URL')
-  const key = Deno.env.get('SERVICE_ROLE_KEY')
+  const keys = Deno.env.get('SUPABASE_SECRET_KEYS')
+  let key: string | undefined
+  if (keys) {
+    try {
+      const parsed = JSON.parse(keys)
+      key = parsed['default']
+    } catch {
+      // ignore parse error, fallback below
+    }
+  }
+  key = key ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
   if (!url || !key) throw new Error('Supabase Edge Function secrets are not configured')
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
 }
