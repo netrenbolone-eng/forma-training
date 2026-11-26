@@ -1,0 +1,10 @@
+name = "forma-training"
+compatibility_date = "2026-11-26"
+
+[build]
+command = "npm run build"
+functions = ""
+publish = "dist"
+
+[observability]
+enabled = true
