@@ -44,20 +44,25 @@ async function withDeviceInfo(admin: ReturnType<typeof adminClient>, rows: Array
   const ids = rows.map((row) => String(row.id))
   if (!ids.length) return []
   const recentSince = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-  const [{ data: devices }, { data: recentSets }] = await Promise.all([
+  const [{ data: devices }, { data: recentSets }, { data: sessions }] = await Promise.all([
     admin.from('devices').select('id,access_link_id,created_at,last_seen_at').in('access_link_id', ids),
     admin.from('set_logs').select('client_link_id,exercise_id,performed_at').in('client_link_id', ids).gte('performed_at', recentSince),
+    admin.from('workout_sessions').select('client_link_id,started_at').in('client_link_id', ids),
   ])
   return rows.map((row) => {
     const ownedDevices = (devices ?? []).filter((device) => device.access_link_id === row.id)
     const latestDevice = ownedDevices.map((device) => device.last_seen_at).sort().at(-1) ?? null
     const ownedSets = (recentSets ?? []).filter((set) => set.client_link_id === row.id)
+    const ownedSessions = (sessions ?? []).filter((session) => session.client_link_id === row.id)
+    const lastSession = ownedSessions.map((session) => session.started_at).sort().at(-1) ?? null
     return {
       ...row,
       devices_count: ownedDevices.length,
       last_seen: latestDevice,
       today_sets: ownedSets.length,
       today_exercises: new Set(ownedSets.map((set) => set.exercise_id)).size,
+      workouts_count: ownedSessions.length,
+      last_workout_at: lastSession,
       devices: ownedDevices.map((device) => ({ id: device.id, created_at: device.created_at, last_seen_at: device.last_seen_at })),
     }
   }

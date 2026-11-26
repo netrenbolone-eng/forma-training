@@ -9,12 +9,13 @@ import { enqueueSet, startWorkoutSession, finishWorkoutSession, getActiveWorkout
 import { formatSpeechError, parseVoiceCommand } from './lib/voiceParser'
 import { useRussianSpeech } from './lib/speech'
 import { supabase } from './lib/supabase'
+import { fnErrorText } from './lib/fn'
 import { metaGet } from './lib/idb'
 
 type Page = 'today' | 'detail' | 'recording' | 'search' | 'agent' | 'trainer' | 'program' | 'history' | 'install'
 type ChatMessage = { id: number; from: 'agent' | 'user'; text: string }
 type ProgramRow = { id: string; exerciseId: string; name: string; sets: number; reps: number; weight: number; comment: string }
-type TrainerClient = { id: string; name: string; active: boolean; paid_until?: string | null; devices_count?: number; today_exercises?: number; today_sets?: number; last_seen?: string | null; progress?: string }
+type TrainerClient = { id: string; name: string; active: boolean; paid_until?: string | null; devices_count?: number; workouts_count?: number; today_exercises?: number; today_sets?: number; last_seen?: string | null; last_workout_at?: string | null; progress?: string }
 type TodayExercise = { id: string; exerciseId: string; name: string; sets: number; reps: number; weight: number; completed: boolean; sort_order: number }
 type HistoryLog = { exercise_id: string; weight_kg: number; reps: number; performed_at: string }
 type WeeklyProgress = { week: string; volume: number; sets: number; exercises: number }
@@ -38,9 +39,12 @@ export function App() {
   const [programDay, setProgramDay] = useState(0)
   const [programRows, setProgramRows] = useState<ProgramRow[]>([])
   const [clients, setClients] = useState<TrainerClient[]>([])
+  const [clientsLoading, setClientsLoading] = useState(false)
   const [inviteUrl, setInviteUrl] = useState('')
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null)
   const [programId, setProgramId] = useState<string | null>(null)
+  const [trainerConfirm, setTrainerConfirm] = useState<{ id: string; active: boolean } | null>(null)
+  const [trainerBusy, setTrainerBusy] = useState(false)
   const [historyLogs, setHistoryLogs] = useState<HistoryLog[]>([])
   const [historyExerciseId, setHistoryExerciseId] = useState('ex-001')
   const [workoutSessionId, setWorkoutSessionId] = useState<string | null>(null)
@@ -116,22 +120,32 @@ export function App() {
 
   const loadTrainerClients = useCallback(async () => {
     if (!supabase) return
-    const { data, error } = await supabase.functions.invoke('admin-list')
-    if (error) return
-    const rows = (data?.links ?? []).filter((row: { role: string }) => row.role === 'client')
-    setClients(rows.map((row: { id: string; active: boolean; paid_until: string | null; devices_count: number; today_exercises: number; today_sets: number; last_seen: string | null }) => ({
-      id: row.id,
-      name: `${t('trainer.client')} ${row.id.slice(0, 6).toUpperCase()}`,
-      active: row.active,
-      paid_until: row.paid_until,
-      devices_count: row.devices_count,
-      today_exercises: row.today_exercises,
-      today_sets: row.today_sets,
-      last_seen: row.last_seen,
-      progress: row.today_sets > 0
-        ? t('trainer.todayActivity', { exercises: row.today_exercises, sets: row.today_sets })
-        : row.last_seen ? `${t('trainer.lastSeen')}: ${new Date(row.last_seen).toLocaleDateString('ru-RU')}` : t('trainer.noSessions'),
-    })))
+    setClientsLoading(true)
+    notify('')
+    try {
+      const { data, error } = await supabase.functions.invoke('admin-list')
+      if (error) { notify(fnErrorText(error, t)); setClientsLoading(false); return }
+      const rows = (data?.links ?? []).filter((row: { role: string }) => row.role === 'client')
+      setClients(rows.map((row: { id: string; active: boolean; paid_until: string | null; devices_count: number; workouts_count: number; today_exercises: number; today_sets: number; last_seen: string | null; last_workout_at: string | null }) => ({
+        id: row.id,
+        name: `${t('trainer.client')} ${row.id.slice(0, 6).toUpperCase()}`,
+        active: row.active,
+        paid_until: row.paid_until,
+        devices_count: row.devices_count,
+        workouts_count: row.workouts_count,
+        today_exercises: row.today_exercises,
+        today_sets: row.today_sets,
+        last_seen: row.last_seen,
+        last_workout_at: row.last_workout_at,
+        progress: row.today_sets > 0
+          ? t('trainer.todayActivity', { exercises: row.today_exercises, sets: row.today_sets })
+          : row.last_seen ? `${t('trainer.lastSeen')}: ${new Date(row.last_seen).toLocaleDateString('ru-RU')}` : t('trainer.noSessions'),
+      })))
+    } catch (caught) {
+      notify(fnErrorText(caught, t))
+    } finally {
+      setClientsLoading(false)
+    }
   }, [])
 
   const loadHistory = useCallback(async () => {
@@ -356,14 +370,21 @@ export function App() {
   }
 
   const changeClientStatus = async (client: { id: string; active: boolean }) => {
-    if (supabase && client.id.length > 10) {
-      const { error } = await supabase.functions.invoke('set-link-status', { body: { linkId: client.id, active: !client.active } })
-      if (error) { notify(t('trainer.updateError')); return }
-      loadTrainerClients()
-    } else {
-      setClients((rows) => rows.map((item) => item.id === client.id ? { ...item, active: !item.active } : item))
-    }
-    notify(client.active ? t('trainer.accessDisabled') : t('trainer.accessEnabled'))
+    setTrainerConfirm({ id: client.id, active: !client.active })
+  }
+
+  const confirmChangeClientStatus = async () => {
+    if (!trainerConfirm || !supabase) return
+    const { id, active } = trainerConfirm
+    setTrainerBusy(true)
+    notify('')
+    const { error } = await supabase.functions.invoke('set-link-status', { body: { linkId: id, active } })
+    setTrainerBusy(false)
+    if (error) { notify(fnErrorText(error, t)); setTrainerConfirm(null); return }
+    if (error) { notify(fnErrorText(error, t)); setTrainerConfirm(null); return }
+    setTrainerConfirm(null)
+    notify(active ? t('trainer.accessEnabled') : t('trainer.accessDisabled'))
+    await loadTrainerClients()
   }
 
   const sendMessage = async (event: FormEvent<HTMLFormElement>) => {
@@ -610,15 +631,34 @@ export function App() {
 
         {page === 'trainer' && (
           <>
+            {clientsLoading ? (
+              <div className="surface empty-state">{t('common.loading')}</div>
+            ) : (
+              <>
             <header className="page-heading"><h1>{t('trainer.title')}</h1><p className="muted lead">{clients.filter((client) => client.active).length} {t('trainer.activeClients')} · {clients.filter((client) => !client.active).length} {t('trainer.disabledClients')}</p></header>
             <section className="surface client-list">
               {clients.map((client) => <div className="client-row" key={client.id}>
-                <div className="client-main"><strong>{client.name}</strong><span>{client.progress ?? (client.last_seen ? new Date(client.last_seen).toLocaleDateString('ru-RU') : t('trainer.noSessions'))}</span><em className={client.active ? 'status-active' : 'status-disabled'}>{client.active ? t('trainer.statusActive') : t('trainer.statusDisabled')}</em></div>
-                <div className="client-actions"><button className="outline-button" onClick={() => changeClientStatus(client)}>{client.active ? t('common.disable') : t('common.enable')}</button><button className="outline-button" onClick={() => startNewProgram(client.id)}>{t('trainer.program')}</button></div>
+                <div className="client-main"><strong>{client.name}</strong><span>{client.progress}</span><em className={client.active ? 'status-active' : 'status-disabled'}>{client.active ? t('trainer.statusActive') : t('trainer.statusDisabled')}</em></div>
+                <div className="client-meta"><span>{t('trainer.workouts')}: {client.workouts_count ?? 0}</span>{client.last_workout_at ? <span>· {t('trainer.lastWorkout')}: {new Date(client.last_workout_at).toLocaleDateString('ru-RU')}</span> : null}</div>
+                <div className="client-actions"><button className="outline-button" onClick={() => changeClientStatus(client)} disabled={trainerConfirm?.id === client.id}>{trainerConfirm?.id === client.id ? t('common.loading') : (client.active ? t('common.disable') : t('common.enable'))}</button><button className="outline-button" onClick={() => startNewProgram(client.id)}>{t('trainer.program')}</button></div>
               </div>)}
             </section>
+              </>
+            )}
             <section className="surface invite-card"><span className="muted">{t('trainer.inviteTitle')}</span><strong className="invite-url">{inviteUrl || t('trainer.inviteDescription')}</strong><button className="button button--dark button--wide" onClick={copyInvite}><Icon name="copy" size={18} />{t('trainer.copy')}</button></section>
             <button className="button button--light button--wide new-program" onClick={() => { setSelectedClientId(clients[0]?.id ?? null); setProgramRows([]); setProgramId(null); go('program') }}>{t('common.newProgram')}</button>
+            {trainerConfirm && (
+              <div className="modal-overlay" onClick={() => setTrainerConfirm(null)}>
+                <div className="modal" onClick={(e) => e.stopPropagation()}>
+                  <h3>{trainerConfirm.active ? t('admin.confirmEnable') : t('admin.confirmDisable')}</h3>
+                  <p className="muted">{trainerConfirm.active ? t('trainer.accessEnabled') : t('trainer.accessDisabled')}</p>
+                  <div className="modal-actions">
+                    <button className="button button--light" onClick={() => setTrainerConfirm(null)}>{t('common.cancel')}</button>
+                    <button className="button button--dark" onClick={() => void confirmChangeClientStatus()} disabled={trainerBusy}>{trainerBusy ? t('common.loading') : t('common.confirm')}</button>
+                  </div>
+                </div>
+              </div>
+            )}
             <p className="muted agent-disclaimer">{t('trainer.manualPayment')}</p>
           </>
         )}

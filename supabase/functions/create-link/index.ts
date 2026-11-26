@@ -1,4 +1,4 @@
-import { adminClient, jsonResponse, preflight, randomToken, requireAppSession, sha256 } from '../_shared/auth.ts'
+import { adminClient, jsonResponse, preflight, randomToken, requireAppSession, sha256, logAdminAction } from '../_shared/auth.ts'
 
 Deno.serve(async (req) => {
   const options = preflight(req)
@@ -34,6 +34,13 @@ Deno.serve(async (req) => {
     }).select('id,role,paid_until,device_limit,user_id').single()
 
     if (error || !link) return jsonResponse({ error: 'LINK_CREATE_FAILED' }, 500)
+
+    await logAdminAction(admin, session.userId, 'LINK_CREATE', link.user_id, {
+      link_id: link.id,
+      role: link.role,
+      paid_until: link.paid_until,
+      device_limit: link.device_limit,
+    })
 
     const baseUrl = Deno.env.get('APP_BASE_URL') ?? req.headers.get('origin') ?? ''
     const url = `${baseUrl.replace(/\/$/, '')}/?token=${token}&type=j`
