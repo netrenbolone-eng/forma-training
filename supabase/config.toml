@@ -24,3 +24,9 @@ verify_jwt = true
 
 [functions.bootstrap-owner]
 verify_jwt = false
+
+[functions.delete-user]
+verify_jwt = true
+
+[functions.device-reset]
+verify_jwt = true

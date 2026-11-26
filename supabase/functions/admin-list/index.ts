@@ -1,28 +1,5 @@
 import { adminClient, jsonResponse, preflight, requireAppSession } from '../_shared/auth.ts'
 
-async function withDeviceInfo(admin: ReturnType<typeof adminClient>, rows: Array<Record<string, unknown>>) {
-  const ids = rows.map((row) => String(row.id))
-  if (!ids.length) return []
-  const recentSince = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-  const [{ data: devices }, { data: recentSets }] = await Promise.all([
-    admin.from('devices').select('id,access_link_id,created_at,last_seen_at').in('access_link_id', ids),
-    admin.from('set_logs').select('client_link_id,exercise_id,performed_at').in('client_link_id', ids).gte('performed_at', recentSince),
-  ])
-  return rows.map((row) => {
-    const ownedDevices = (devices ?? []).filter((device) => device.access_link_id === row.id)
-    const latestDevice = ownedDevices.map((device) => device.last_seen_at).sort().at(-1) ?? null
-    const ownedSets = (recentSets ?? []).filter((set) => set.client_link_id === row.id)
-    return {
-      ...row,
-      devices_count: ownedDevices.length,
-      last_seen: latestDevice,
-      today_sets: ownedSets.length,
-      today_exercises: new Set(ownedSets.map((set) => set.exercise_id)).size,
-      devices: ownedDevices.map((device) => ({ id: device.id, created_at: device.created_at, last_seen_at: device.last_seen_at })),
-    }
-  })
-}
-
 Deno.serve(async (req) => {
   const options = preflight(req)
   if (options) return options
@@ -62,3 +39,26 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: error instanceof Error ? error.message : 'LIST_FAILED' }, 403)
   }
 })
+
+async function withDeviceInfo(admin: ReturnType<typeof adminClient>, rows: Array<Record<string, unknown>>) {
+  const ids = rows.map((row) => String(row.id))
+  if (!ids.length) return []
+  const recentSince = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+  const [{ data: devices }, { data: recentSets }] = await Promise.all([
+    admin.from('devices').select('id,access_link_id,created_at,last_seen_at').in('access_link_id', ids),
+    admin.from('set_logs').select('client_link_id,exercise_id,performed_at').in('client_link_id', ids).gte('performed_at', recentSince),
+  ])
+  return rows.map((row) => {
+    const ownedDevices = (devices ?? []).filter((device) => device.access_link_id === row.id)
+    const latestDevice = ownedDevices.map((device) => device.last_seen_at).sort().at(-1) ?? null
+    const ownedSets = (recentSets ?? []).filter((set) => set.client_link_id === row.id)
+    return {
+      ...row,
+      devices_count: ownedDevices.length,
+      last_seen: latestDevice,
+      today_sets: ownedSets.length,
+      today_exercises: new Set(ownedSets.map((set) => set.exercise_id)).size,
+      devices: ownedDevices.map((device) => ({ id: device.id, created_at: device.created_at, last_seen_at: device.last_seen_at })),
+    }
+  }
+}

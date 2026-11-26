@@ -1,4 +1,4 @@
-import { adminClient, getBearerUser, jsonResponse, preflight, sha256 } from '../_shared/auth.ts'
+import { adminClient, jsonResponse, preflight, getBearerUser, sha256 } from '../_shared/auth.ts'
 
 Deno.serve(async (req) => {
   const options = preflight(req)

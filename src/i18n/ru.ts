@@ -243,6 +243,7 @@ export const ru = {
     noExpiry: 'Без срока', extend: 'Продлить / обновить', empty: 'Ссылок пока нет', loadError: 'Не удалось загрузить список ссылок.',
     createError: 'Не удалось создать ссылку.', updateError: 'Не удалось обновить доступ.', copyError: 'Не удалось скопировать ссылку.',
     userId: 'ID пользователя (user_id)', userIdPlaceholder: 'Вставьте user_id из Supabase Auth', email: 'Email', noEmail: 'без email', noUserId: 'не привязан', deleteConfirm: 'Удалить пользователя и его ссылку доступа? Это нельзя отменить.', deleteError: 'Не удалось удалить пользователя.', deleteUser: 'Удалить пользователя',
+    resetDevices: 'Сбросить устройства', resetDevicesConfirm: 'Сбросить все устройства пользователя? Это выйдет из всех сессий.', deviceResetError: 'Не удалось сбросить устройства.', turnstileExpired: 'Проверка безопасности истекла. Пройдите заново.',
   },
   install: {
     title: 'Установка приложения', iphoneTitle: 'Установка на iPhone',

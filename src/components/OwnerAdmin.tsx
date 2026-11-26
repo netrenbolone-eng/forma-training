@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { Icon } from './Icons'
 import { t } from '../i18n'
+import { Turnstile, useTurnstile } from './Turnstile'
 
 type AccessLink = {
   id: string
@@ -26,6 +27,9 @@ export function OwnerAdmin() {
   const [inviteUrl, setInviteUrl] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
+  const [resetTarget, setResetTarget] = useState<string | null>(null)
+  const { token: turnstileToken, expired: turnstileExpired, reset: resetTurnstile, onVerify, onExpire, onError } = useTurnstile()
 
   const load = useCallback(async () => {
     if (!supabase) return
@@ -41,22 +45,43 @@ export function OwnerAdmin() {
     setBusy(true)
     setNotice('')
     const { data, error } = await supabase.functions.invoke('create-link', {
-      body: { role: newRole, paidUntil, deviceLimit, userId: userId || null },
+      body: { role: newRole, paidUntil, deviceLimit, userId: userId || null, turnstileToken },
     })
     setBusy(false)
-    if (error) { setNotice(t('admin.createError')); return }
+    if (error) { setNotice(t('admin.createError')); resetTurnstile(); return }
     setInviteUrl(String(data.url))
     setUserId('')
+    resetTurnstile()
     await load()
   }
 
   const deleteUser = async (userIdToDelete: string) => {
-    if (!supabase) return
-    if (!window.confirm(t('admin.deleteConfirm'))) return
+    setDeleteTarget(userIdToDelete)
+  }
+
+  const confirmDelete = async () => {
+    if (!supabase || !deleteTarget) return
     setBusy(true)
-    const { error } = await supabase.functions.invoke('delete-user', { body: { userId: userIdToDelete } })
+    const { error } = await supabase.functions.invoke('delete-user', { body: { userId: deleteTarget, turnstileToken } })
     setBusy(false)
-    if (error) { setNotice(t('admin.deleteError')); return }
+    if (error) { setNotice(t('admin.deleteError')); resetTurnstile(); return }
+    setDeleteTarget(null)
+    resetTurnstile()
+    await load()
+  }
+
+  const resetDevices = async (userIdToReset: string) => {
+    setResetTarget(userIdToReset)
+  }
+
+  const confirmReset = async () => {
+    if (!supabase || !resetTarget) return
+    setBusy(true)
+    const { error } = await supabase.functions.invoke('device-reset', { body: { userId: resetTarget, turnstileToken } })
+    setBusy(false)
+    if (error) { setNotice(t('admin.deviceResetError')); resetTurnstile(); return }
+    setResetTarget(null)
+    resetTurnstile()
     await load()
   }
 
@@ -97,6 +122,10 @@ export function OwnerAdmin() {
           <label>{t('admin.userId')}<input type="text" placeholder={t('admin.userIdPlaceholder')} value={userId} onChange={(e) => setUserId(e.target.value)} /></label>
           <label>{t('admin.paidUntil')}<input type="date" value={paidUntil} onChange={(event) => setPaidUntil(event.target.value)} /></label>
           <label>{t('admin.deviceLimit')}<input type="number" min={1} max={10} value={deviceLimit} onChange={(event) => setDeviceLimit(Math.max(1, Number(event.target.value)))} /></label>
+          <div className="turnstile-wrapper">
+            <Turnstile onVerify={onVerify} onExpire={onExpire} onError={onError} />
+            {turnstileExpired && <p className="turnstile-error">{t('admin.turnstileExpired')}</p>}
+          </div>
           <button className="button button--dark button--wide" onClick={() => void create()} disabled={busy}>{busy ? t('common.loading') : t('admin.createLink')}</button>
           {inviteUrl && <div className="invite-result"><strong>{inviteUrl}</strong><button className="button button--light button--wide" onClick={() => void copy(inviteUrl)}><Icon name="copy" />{t('trainer.copy')}</button></div>}
         </section>
@@ -114,13 +143,40 @@ export function OwnerAdmin() {
               <button className="button button--light" onClick={() => void changeStatus(link.id, !link.active)}>{link.active ? t('common.disable') : t('common.enable')}</button>
               <button className="button button--dark" onClick={() => void extend(link.id)}>{t('admin.extend')}</button>
               {link.user_id ? (
-                <button className="button button--light" onClick={() => { const uid = link.user_id; if (uid) void deleteUser(uid) }}>{t('admin.deleteUser')}</button>
+                <>
+                  <button className="button button--light" onClick={() => void resetDevices(link.user_id!)}>{t('admin.resetDevices')}</button>
+                  <button className="button button--light" onClick={() => void deleteUser(link.user_id!)}>{t('admin.deleteUser')}</button>
+                </>
               ) : null}
             </div>
           </section>
         ))}
         {links.length === 0 && <div className="surface empty-state">{t('admin.empty')}</div>}
       </main>
+      {deleteTarget && (
+        <div className="modal-overlay" onClick={() => setDeleteTarget(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>{t('admin.deleteConfirm')}</h3>
+            <Turnstile onVerify={onVerify} onExpire={onExpire} onError={onError} />
+            <div className="modal-actions">
+              <button className="button button--light" onClick={() => setDeleteTarget(null)}>{t('common.cancel')}</button>
+              <button className="button button--dark" onClick={() => void confirmDelete()} disabled={busy}>{busy ? t('common.loading') : t('common.confirm')}</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {resetTarget && (
+        <div className="modal-overlay" onClick={() => setResetTarget(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h3>{t('admin.resetDevicesConfirm')}</h3>
+            <Turnstile onVerify={onVerify} onExpire={onExpire} onError={onError} />
+            <div className="modal-actions">
+              <button className="button button--light" onClick={() => setResetTarget(null)}>{t('common.cancel')}</button>
+              <button className="button button--dark" onClick={() => void confirmReset()} disabled={busy}>{busy ? t('common.loading') : t('common.confirm')}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
