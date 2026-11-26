@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
       throw error
     }
     const baseUrl = Deno.env.get('APP_BASE_URL') ?? req.headers.get('origin') ?? ''
-    return jsonResponse({ url: `${baseUrl.replace(/\/$/, '')}/owner/${token}`, note: 'Покажите эту ссылку один раз и сохраните её в защищённом месте.' })
+    return jsonResponse({ url: `${baseUrl.replace(/\/$/, '')}/?token=${token}&type=owner`, note: 'Покажите эту ссылку один раз и сохраните её в защищённом месте.' })
   } catch (error) {
     return jsonResponse({ error: error instanceof Error ? error.message : 'BOOTSTRAP_FAILED' }, 500)
   }

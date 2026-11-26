@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
     if (error || !link) return jsonResponse({ error: 'LINK_CREATE_FAILED' }, 500)
 
     const baseUrl = Deno.env.get('APP_BASE_URL') ?? req.headers.get('origin') ?? ''
-    const url = `${baseUrl.replace(/\/$/, '')}/j/${token}`
+    const url = `${baseUrl.replace(/\/$/, '')}/?token=${token}&type=j`
     return jsonResponse({ id: link.id, role: link.role, paidUntil: link.paid_until, deviceLimit: link.device_limit, userId: link.user_id, url })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'CREATE_LINK_FAILED'

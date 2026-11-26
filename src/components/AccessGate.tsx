@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { App } from '../App'
 import { OwnerAdmin } from './OwnerAdmin'
-import { checkCurrentAccess, type GateState } from '../lib/access'
+import { checkCurrentAccess, redeemCurrentLink, type GateState } from '../lib/access'
 import { t } from '../i18n'
 
 export function AccessGate() {
@@ -12,6 +12,26 @@ export function AccessGate() {
     let mounted = true
     const run = async () => {
       try {
+        const params = new URLSearchParams(window.location.search)
+        const token = params.get('token')
+        const type = params.get('type')
+
+        if (token) {
+          if (!navigator.onLine) throw new Error(t('access.linkNeedsInternet'))
+          try {
+            const access = await redeemCurrentLink(token)
+            const target = type === 'owner' || access.role === 'owner' ? '/admin' : '/'
+            window.history.replaceState({}, '', target)
+          } catch (redeemError) {
+            if (import.meta.env.DEV) {
+              const target = type === 'owner' ? '/admin' : '/'
+              window.history.replaceState({}, '', target)
+            } else {
+              throw redeemError
+            }
+          }
+        }
+
         const checked = await checkCurrentAccess()
         if (mounted) setState(checked)
       } catch (caught) {
@@ -26,7 +46,8 @@ export function AccessGate() {
 
   if (state.status === 'loading') return <GateMessage title={t('access.checking')} text={t('access.checkingNote')} />
   if (state.status === 'closed') return <GateMessage title={t('access.closedTitle')} text={error || state.message || t('access.disabled')} />
-  if (window.location.pathname.startsWith('/admin')) {
+  const params = new URLSearchParams(window.location.search)
+  if (params.get('type') === 'owner') {
     if (state.role !== 'owner') return <GateMessage title={t('access.closedTitle')} text={t('access.ownerOnly')} />
     return <OwnerAdmin />
   }
