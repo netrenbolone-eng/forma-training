@@ -173,6 +173,7 @@ create index if not exists workout_sessions_client_date_idx on public.workout_se
 
 create table if not exists public.set_logs (
   id uuid primary key default gen_random_uuid(),
+  event_id text not null,
   client_link_id uuid not null default public.app_current_link_id() references public.access_links(id) on delete cascade,
   session_id uuid references public.workout_sessions(id) on delete set null,
   exercise_id text not null references public.exercises(id),
@@ -184,6 +185,11 @@ create table if not exists public.set_logs (
 );
 create index if not exists set_logs_client_date_idx on public.set_logs(client_link_id, performed_at desc);
 create index if not exists set_logs_exercise_idx on public.set_logs(client_link_id, exercise_id, performed_at desc);
+-- event_id is the client-generated idempotency key: the same event is never inserted twice.
+alter table public.set_logs add column if not exists event_id text;
+update public.set_logs set event_id = gen_random_uuid()::text where event_id is null;
+alter table public.set_logs alter column event_id set not null;
+create unique index if not exists set_logs_event_id_idx on public.set_logs(event_id);
 
 create table if not exists public.agent_cache (
   query_hash text primary key,
@@ -217,7 +223,7 @@ grant select on public.agent_cache to authenticated;
 create policy programs_read on public.programs for select to authenticated
   using (public.app_access_is_valid() and (trainer_link_id = public.app_current_link_id() or client_link_id = public.app_current_link_id()));
 create policy programs_insert on public.programs for insert to authenticated
-  with check (public.app_access_is_valid() and public.app_current_role() = 'user' and trainer_link_id = public.app_current_link_id() and public.app_is_trainer_client(client_link_id));
+  with check (public.app_access_is_valid() and public.app_current_role() = 'user' and trainer_link_id = public.app_current_link_id() and (public.app_is_trainer_client(client_link_id) or client_link_id = public.app_current_link_id()));
 create policy programs_update on public.programs for update to authenticated
   using (public.app_access_is_valid() and trainer_link_id = public.app_current_link_id() and public.app_current_role() = 'user')
   with check (public.app_access_is_valid() and trainer_link_id = public.app_current_link_id() and public.app_is_trainer_client(client_link_id));

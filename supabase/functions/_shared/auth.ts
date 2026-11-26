@@ -1,4 +1,17 @@
-ify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8' } })
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4'
+import { z } from 'https://esm.sh/zod@3.25.76'
+
+export const corsHeaders = {
+  'Access-Control-Allow-Origin': Deno.env.get('APP_BASE_URL') ?? '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-bootstrap-secret, x-turnstile-token',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS, DELETE',
+}
+
+export function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8' },
+  })
 }
 
 export function preflight(req: Request) {
@@ -68,7 +81,7 @@ export async function requireAppSession(req: Request, admin = adminClient()): Pr
     current = parent as LinkRow
     depth += 1
   }
-  if (!chain.length || chain[chain.length - 1].role !== 'owner') throw new Error('OWNER_CHIAN_INVALID')
+  if (!chain.length || chain[chain.length - 1].role !== 'owner') throw new Error('OWNER_CHAIN_INVALID')
   const now = Date.now()
   if (chain.some((link) => !link.active)) throw new Error('ACCESS_DISABLED')
   if (chain.some((link) => link.paid_until && new Date(link.paid_until).getTime() <= now)) throw new Error('ACCESS_EXPIRED')
@@ -80,7 +93,7 @@ export async function requireAppSession(req: Request, admin = adminClient()): Pr
 export function errorStatus(error: unknown): number {
   const message = error instanceof Error ? error.message : String(error)
   if (message.startsWith('AUTH')) return 401
-  if (message === 'ACCESS_CLOSED' || message.includes('LINK')) return 403
+  if (message === 'ACCESS_CLOSED' || message.includes('LINK') || message === 'ACCESS_DISABLED' || message === 'ACCESS_EXPIRED') return 403
   return 400
 }
 
@@ -108,10 +121,10 @@ export function checkRateLimit(ip: string): { allowed: boolean; retryAfter?: num
   const now = Date.now()
   const entry = rateLimitMap.get(ip)
   if (!entry || now > entry.resetAt) {
-    rateLimitMap.set(ip, { count: 1, resetAt: now + 60_000 })
+    rateLimitMap.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS })
     return { allowed: true }
   }
-  if (entry.count >= 30) {
+  if (entry.count >= RATE_LIMIT_MAX) {
     return { allowed: false, retryAfter: entry.resetAt - Date.now() }
   }
   entry.count++
@@ -122,44 +135,12 @@ export async function logAdminAction(admin: SupabaseClient, adminUserId: string,
   try {
     await admin.from('admin_audit_log').insert({
       admin_user_id: adminUserId,
-      action,mport { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.57.4'
-
-export const corsHeaders = {
-  'Access-Control-Allow-Origin': Deno.env.get('APP_BASE_URL') ?? '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-bootstrap-secret, x-turnstile-token',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-}
-
-export function jsonResponse(body: unknown, status = 200) {
-  return new Response(JSON.stringi
+      action,
       target_user_id: targetUserId,
       details,
       created_at: new Date().toISOString(),
     })
   } catch {
     // best effort logging
-  }
-}
-
-export function errorStatus(error: unknown): number {
-  const message = error instanceof Error ? error.message : String(error)
-  if (message.startsWith('AUTH')) return 401
-  if (message === 'ACCESS_CLOSED' || message.includes('LINK')) return 403
-  return 400
-}
-
-export async function verifyTurnstile(token: string): Promise<boolean> {
-  const secret = Deno.env.get('TURNSTILE_SECRET_KEY')
-  if (!secret || !token) return false
-  try {
-    const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ secret, response: token }),
-    })
-    const result = await response.json()
-    return result.success === true
-  } catch {
-    return false
   }
 }

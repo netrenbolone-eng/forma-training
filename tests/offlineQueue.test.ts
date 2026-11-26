@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { enqueueSet, syncOutbox, pendingSetCount } from '../src/lib/offlineQueue'
 
-var insertMock: ReturnType<typeof vi.fn>
+var upsertMock: ReturnType<typeof vi.fn>
 
 vi.mock('../src/lib/idb', () => ({
   addOutbox: vi.fn(),
@@ -10,10 +10,10 @@ vi.mock('../src/lib/idb', () => ({
 }))
 
 vi.mock('../src/lib/supabase', () => {
-  insertMock = vi.fn()
+  upsertMock = vi.fn()
   return {
     supabase: {
-      from: vi.fn(() => ({ insert: insertMock })),
+      from: vi.fn(() => ({ upsert: upsertMock })),
     },
   }
 })
@@ -96,13 +96,13 @@ describe('offlineQueue', () => {
         { id: 'a', kind: 'set-log', payload: { exercise_id: 'ex-1', weight_kg: 60, reps: 10, performed_at: 't1' } },
         { id: 'b', kind: 'set-log', payload: { exercise_id: 'ex-2', weight_kg: 70, reps: 8, performed_at: 't2' } },
       ]
-      insertMock.mockResolvedValue({ error: null })
+      upsertMock.mockResolvedValue({ error: null })
 
       const result = await syncOutbox()
 
       expect(result.synced).toBe(2)
       expect(result.pending).toBe(0)
-      expect(insertMock).toHaveBeenCalledTimes(2)
+      expect(upsertMock).toHaveBeenCalledTimes(2)
       expect(queue).toEqual([])
     })
 
@@ -111,7 +111,7 @@ describe('offlineQueue', () => {
         { id: 'fail', kind: 'set-log', payload: { exercise_id: 'ex-1', weight_kg: 60, reps: 10, performed_at: 't1' } },
         { id: 'ok', kind: 'set-log', payload: { exercise_id: 'ex-2', weight_kg: 70, reps: 8, performed_at: 't2' } },
       ]
-      insertMock
+      upsertMock
         .mockResolvedValueOnce({ error: new Error('boom') })
         .mockResolvedValueOnce({ error: null })
 
@@ -119,7 +119,7 @@ describe('offlineQueue', () => {
 
       expect(result.synced).toBe(1)
       expect(result.pending).toBe(1)
-      expect(insertMock).toHaveBeenCalledTimes(2)
+      expect(upsertMock).toHaveBeenCalledTimes(2)
       expect(queue.map((record) => record.id)).toEqual(['fail'])
     })
 
@@ -128,7 +128,7 @@ describe('offlineQueue', () => {
         { id: 'a', kind: 'set-log', payload: {} },
         { id: 'b', kind: 'set-log', payload: {} },
       ]
-      insertMock.mockResolvedValue({ error: new Error('boom') })
+      upsertMock.mockResolvedValue({ error: new Error('boom') })
 
       const result = await syncOutbox()
 

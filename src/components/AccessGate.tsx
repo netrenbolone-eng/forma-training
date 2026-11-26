@@ -20,11 +20,13 @@ export function AccessGate() {
           if (!navigator.onLine) throw new Error(t('access.linkNeedsInternet'))
           try {
             const access = await redeemCurrentLink(token)
-            const target = type === 'owner' || access.role === 'owner' ? '/admin' : '/'
+            const target = type === 'owner' || access.role === 'owner'
+  ? '/?type=owner'
+  : '/'
             window.history.replaceState({}, '', target)
           } catch (redeemError) {
             if (import.meta.env.DEV) {
-              const target = type === 'owner' ? '/admin' : '/'
+              const target = type === 'owner' ? '/?type=owner' : '/'
               window.history.replaceState({}, '', target)
             } else {
               throw redeemError

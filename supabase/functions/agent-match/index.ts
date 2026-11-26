@@ -1,4 +1,16 @@
+import { z } from 'https://esm.sh/zod@3.25.76'
 import { adminClient, jsonResponse, preflight, requireAppSession, sha256 } from '../_shared/auth.ts'
+
+const ProviderChoice = z.object({ exerciseId: z.string().min(3).max(24) }).strict()
+
+type ExerciseRow = {
+  id: string
+  name_ru: string
+  name_latin: string
+  primary_muscles: string[]
+  synergists: string[]
+  antagonists: string[]
+}
 
 Deno.serve(async (req) => {
   const options = preflight(req)
@@ -48,74 +60,6 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: error instanceof Error ? error.message : 'AGENT_MATCH_FAILED' }, 422)
   }
 })
-
-const ProviderChoice = z.object({ exerciseId: z.string().min(3).max(24) }).strict()
-
-type ExerciseRow = {
-  id: string
-  name_ru: string
-  name_latin: string
-  primary_muscles: string[]
-  synergists: string[]
-  antagonists: string[]
-}
-
-async function chooseWithGemini(query: string, candidates: ExerciseRow[]) {
-  const key = Deno.env.get('GEMINI_API_KEY')
-  const model = Deno.env.get('GEMINI_MODEL')
-  if (!key || !model) throw new Error('GEMINI_NOT_CONFIGURED')
-  const ids = candidates.map((row) => row.id)
-  const list = candidates.map((row) => `${row.id}: ${row.name_ru} / ${row.name_latin}`).join('\n')
-  const prompt = `Сопоставь запрос с одним упражнением из списка. Не придумывай id. Верни только JSON с единственным полем exerciseId.\nЗапрос: ${query}\nСписок:\n${list}`
-  const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { exerciseId: { type: 'STRING', enum: ids } }, required: ['exerciseId'] } },
-    }),
-  })
-  if (!response.ok) throw new Error(`GEMINI_HTTP_${response.status}`)
-  const payload = await response.json()
-  const text = payload?.candidates?.[0]?.content?.parts?.[0]?.text
-  return ProviderChoice.parse(JSON.parse(text))
-}
-
-async function chooseWithGroq(query: string, candidates: ExerciseRow[]) {
-  const key = Deno.env.get('GROQ_API_KEY')
-  const model = Deno.env.get('GROQ_MODEL')
-  if (!key || !model) throw new Error('GROQ_NOT_CONFIGURED')
-  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model,
-      temperature: 0,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: `Выбери ближайшее упражнение строго из списка и верни JSON с единственным полем exerciseId. Никаких других полей. Допустимые ID: ${candidates.map((row) => row.id).join(', ')}` },
-        { role: 'user', content: query },
-      ],
-    }),
-  })
-  if (!response.ok) throw new Error(`GROQ_HTTP_${response.status}`)
-  const payload = await response.json()
-  return ProviderChoice.parse(JSON.parse(payload?.choices?.[0]?.message?.content ?? '{}'))
-}
-
-import { z } from 'https://esm.sh/zod@3.25.76'
-import { adminClient, jsonResponse, preflight, requireAppSession, sha256 } from '../_shared/auth.ts'
-
-const ProviderChoice = z.object({ exerciseId: z.string().min(3).max(24) }).strict()
-
-type ExerciseRow = {
-  id: string
-  name_ru: string
-  name_latin: string
-  primary_muscles: string[]
-  synergists: string[]
-  antagonists: string[]
-}
 
 async function chooseWithGemini(query: string, candidates: ExerciseRow[]) {
   const key = Deno.env.get('GEMINI_API_KEY')
