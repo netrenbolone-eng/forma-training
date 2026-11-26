@@ -3,8 +3,9 @@ compatibility_date = "2026-11-26"
 
 [build]
 command = "npm run build"
-functions = ""
-publish = "dist"
+
+[assets]
+directory = "./dist"
 
 [observability]
 enabled = true
