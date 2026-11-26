@@ -1,7 +1,6 @@
 const DB_NAME = 'forma-local'
 const DB_VERSION = 1
 
-type StoreName = 'meta' | 'outbox'
 
 type MetaRecord = { key: string; value: unknown }
 type OutboxRecord = {

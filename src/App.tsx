@@ -130,7 +130,7 @@ export function App() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'program_items' }, () => notify(t('program.updatedLive')))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'set_logs' }, () => { void loadHistory(); notify(t('program.clientSetLogged')) })
       .subscribe()
-    return () => { void supabase.removeChannel(channel) }
+    return () => { if (supabase) void supabase.removeChannel(channel) }
   }, [page, selectedClientId, loadHistory, notify])
 
   useEffect(() => {
