@@ -5,6 +5,17 @@ import { t } from '../i18n'
 export type AccessResult = { role: 'owner' | 'user' | 'client'; accessLinkId: string; paidUntil: string | null }
 export type GateState = { status: 'loading' | 'demo' | 'active' | 'closed'; role?: AccessResult['role']; message?: string }
 
+export async function redeemCurrentLink(token: string): Promise<AccessResult> {
+  if (!supabase) throw new Error(t('access.backendMissing'))
+  const { data, error } = await supabase.functions.invoke('redeem-link', { body: { token } })
+  if (error) throw error
+  const role = data?.role as AccessResult['role']
+  if (!['owner', 'user', 'client'].includes(role)) throw new Error('access.invalidResponse')
+  const result = { role, accessLinkId: String(data?.accessLinkId), paidUntil: data?.paidUntil ?? null }
+  await saveOnlineCheck(result)
+  return result
+}
+
 export async function checkCurrentAccess(): Promise<GateState> {
   if (!supabaseConfigured || !supabase) {
     return import.meta.env.DEV
