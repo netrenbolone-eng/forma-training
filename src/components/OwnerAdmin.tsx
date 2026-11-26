@@ -113,7 +113,9 @@ export function OwnerAdmin() {
             <div className="button-pair">
               <button className="button button--light" onClick={() => void changeStatus(link.id, !link.active)}>{link.active ? t('common.disable') : t('common.enable')}</button>
               <button className="button button--dark" onClick={() => void extend(link.id)}>{t('admin.extend')}</button>
-              {link.user_id && <button className="button button--light" onClick={() => void deleteUser(link.user_id)}>{t('admin.deleteUser')}</button>}
+              {link.user_id ? (
+                <button className="button button--light" onClick={() => void deleteUser(link.user_id)}>{t('admin.deleteUser')}</button>
+              ) : null}
             </div>
           </section>
         ))}
