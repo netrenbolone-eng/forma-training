@@ -33,22 +33,31 @@ Deno.serve(async (req) => {
     if (session.role === 'client') return jsonResponse({ links: [] })
     let rows: Array<Record<string, unknown>> = []
     if (session.role === 'user') {
-      const { data, error } = await admin.from('access_links').select('id,role,active,paid_until,device_limit,created_at,owner_id').eq('owner_id', session.linkId).eq('role', 'client').order('created_at', { ascending: false })
+      const { data, error } = await admin.from('access_links').select('id,role,active,paid_until,device_limit,created_at,owner_id,user_id').eq('owner_id', session.linkId).eq('role', 'client').order('created_at', { ascending: false })
       if (error) throw error
       rows = data ?? []
     } else {
-      const { data: users, error: usersError } = await admin.from('access_links').select('id,role,active,paid_until,device_limit,created_at,owner_id').eq('owner_id', session.linkId).eq('role', 'user').order('created_at', { ascending: false })
+      const { data: users, error: usersError } = await admin.from('access_links').select('id,role,active,paid_until,device_limit,created_at,owner_id,user_id').eq('owner_id', session.linkId).eq('role', 'user').order('created_at', { ascending: false })
       if (usersError) throw usersError
       const userIds = (users ?? []).map((row) => row.id)
       let childClients: Array<Record<string, unknown>> = []
       if (userIds.length) {
-        const { data, error } = await admin.from('access_links').select('id,role,active,paid_until,device_limit,created_at,owner_id').in('owner_id', userIds).eq('role', 'client')
+        const { data, error } = await admin.from('access_links').select('id,role,active,paid_until,device_limit,created_at,owner_id,user_id').in('owner_id', userIds).eq('role', 'client')
         if (error) throw error
         childClients = data ?? []
       }
       rows = [...(users ?? []), ...childClients]
     }
-    return jsonResponse({ links: await withDeviceInfo(admin, rows) })
+    // Подтянуть email из auth.users
+    const userIdRows = rows.filter((row) => row.user_id).map((row) => row.user_id)
+    let emails: Record<string, string> = {}
+    if (userIdRows.length) {
+      const { data: authUsers } = await admin.auth.admin.listUsers()
+      const filtered = (authUsers?.users ?? []).filter((u) => userIdRows.includes(u.id))
+      emails = Object.fromEntries(filtered.map((u) => [u.id, u.email ?? '']))
+    }
+    const enriched = rows.map((row) => ({ ...row, email: emails[String(row.user_id)] ?? '' }))
+    return jsonResponse({ links: await withDeviceInfo(admin, enriched) })
   } catch (error) {
     return jsonResponse({ error: error instanceof Error ? error.message : 'LIST_FAILED' }, 403)
   }

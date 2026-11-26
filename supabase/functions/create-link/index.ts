@@ -9,28 +9,35 @@ Deno.serve(async (req) => {
     const session = await requireAppSession(req, admin)
     const body = await req.json()
     const role = String(body.role ?? '')
-    const allowed = (session.role === 'owner' && role === 'user') || (session.role === 'user' && role === 'client')
+    const allowed = (session.role === 'owner' && (role === 'user' || role === 'client')) || (session.role === 'user' && role === 'client')
     if (!allowed) return jsonResponse({ error: 'ROLE_NOT_ALLOWED' }, 403)
+
     const paidText = String(body.paidUntil ?? '')
     const paidUntil = paidText ? new Date(`${paidText.slice(0, 10)}T23:59:59.000Z`) : null
     if (!paidUntil || Number.isNaN(paidUntil.getTime()) || paidUntil.getTime() < Date.now()) return jsonResponse({ error: 'INVALID_PAID_UNTIL' }, 400)
+
     const requestedLimit = Number(body.deviceLimit ?? 2)
     if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 20) return jsonResponse({ error: 'INVALID_DEVICE_LIMIT' }, 400)
-    const deviceLimit = requestedLimit
+
+    const userId = body.userId ?? null
     const token = randomToken(32)
     const tokenHash = await sha256(token)
+
     const { data: link, error } = await admin.from('access_links').insert({
       token_hash: tokenHash,
       role,
       owner_id: session.linkId,
+      user_id: userId,
       paid_until: paidUntil.toISOString(),
-      device_limit: deviceLimit,
+      device_limit: requestedLimit,
       active: true,
-    }).select('id,role,paid_until,device_limit').single()
+    }).select('id,role,paid_until,device_limit,user_id').single()
+
     if (error || !link) return jsonResponse({ error: 'LINK_CREATE_FAILED' }, 500)
+
     const baseUrl = Deno.env.get('APP_BASE_URL') ?? req.headers.get('origin') ?? ''
     const url = `${baseUrl.replace(/\/$/, '')}/j/${token}`
-    return jsonResponse({ id: link.id, role: link.role, paidUntil: link.paid_until, deviceLimit: link.device_limit, url })
+    return jsonResponse({ id: link.id, role: link.role, paidUntil: link.paid_until, deviceLimit: link.device_limit, userId: link.user_id, url })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'CREATE_LINK_FAILED'
     return jsonResponse({ error: message }, 403)

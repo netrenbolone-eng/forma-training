@@ -1,4 +1,4 @@
-import { adminClient, jsonResponse, preflight, requireAppSession } from '../_shared/auth.ts'
+import { adminClient, jsonResponse, preflight, getBearerUser } from '../_shared/auth.ts'
 
 Deno.serve(async (req) => {
   const options = preflight(req)
@@ -6,11 +6,35 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return jsonResponse({ error: 'METHOD_NOT_ALLOWED' }, 405)
   try {
     const admin = adminClient()
-    const session = await requireAppSession(req, admin)
-    return jsonResponse({ active: true, role: session.role, accessLinkId: session.linkId, paidUntil: session.paidUntil, checkedAt: new Date().toISOString() })
+    const user = await getBearerUser(req, admin)
+
+    const { data: links, error } = await admin
+      .from('access_links')
+      .select('id, role, active, paid_until, device_limit')
+      .eq('user_id', user.id)
+      .eq('active', true)
+
+    if (error || !links || links.length === 0) {
+      return jsonResponse({ active: false, reason: 'no_link' })
+    }
+
+    const now = Date.now()
+    const validLink = links.find((link) => {
+      if (!link.paid_until) return true
+      return new Date(link.paid_until).getTime() > now
+    })
+
+    if (!validLink) {
+      return jsonResponse({ active: false, reason: 'expired' })
+    }
+
+    return jsonResponse({
+      active: true,
+      role: validLink.role,
+      accessLinkId: validLink.id,
+      paidUntil: validLink.paid_until,
+    })
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'ACCESS_CHECK_FAILED'
-    const reason = message === 'ACCESS_EXPIRED' ? 'expired' : message === 'ACCESS_DISABLED' ? 'disabled' : 'invalid_session'
-    return jsonResponse({ active: false, reason })
+    return jsonResponse({ active: false, reason: 'invalid_session' })
   }
 })

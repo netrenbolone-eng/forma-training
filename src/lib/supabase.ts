@@ -20,7 +20,7 @@ export const supabase = supabaseConfigured
         storage: indexedDbStorage,
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: false,
+        detectSessionInUrl: true,
         flowType: 'pkce',
       },
       global: { headers: { 'x-client-info': 'forma-pwa' } },
