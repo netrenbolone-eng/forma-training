@@ -1,20 +1,16 @@
 export async function onRequest(context: any) {
-  const { request, env } = context
-  const url = new URL(request.url)
+  const { request, env } = context;
 
-  // Static assets: serve directly
-  if (
-    url.pathname.startsWith('/assets/') ||
-    url.pathname.startsWith('/icons/') ||
-    url.pathname === '/manifest.webmanifest' ||
-    url.pathname === '/sw.js' ||
-    /\.(css|js|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|eot|webmanifest|json)$/i.test(url.pathname)
-  ) {
-    return await env.ASSETS.fetch(request)
+  // Try to serve the requested path as a static asset
+  const response = await env.ASSETS.fetch(request);
+
+  // If the asset exists (200), return it directly
+  if (response.status === 200) {
+    return response;
   }
 
-  // SPA fallback: all other routes serve index.html
-  const indexUrl = new URL(request.url)
-  indexUrl.pathname = '/index.html'
-  return await env.ASSETS.fetch(new Request(indexUrl.toString(), request))
+  // SPA fallback: serve index.html for all client-side routes
+  const indexUrl = new URL(request.url);
+  indexUrl.pathname = '/index.html';
+  return await env.ASSETS.fetch(new Request(indexUrl.toString(), request));
 }
