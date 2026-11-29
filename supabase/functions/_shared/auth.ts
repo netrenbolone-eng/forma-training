@@ -64,6 +64,12 @@ export async function getBearerUser(req: Request, admin = adminClient()) {
   return data.user
 }
 
+export async function requireRole(req: Request, allowed: ('owner'|'user'|'client')[], admin = adminClient()): Promise<AppSession> {
+  const session = await requireAppSession(req, admin);
+  if (!allowed.includes(session.role)) throw new Error('ROLE_NOT_ALLOWED');
+  return session;
+}
+
 export async function requireAppSession(req: Request, admin = adminClient()): Promise<AppSession> {
   const user = await getBearerUser(req, admin)
   const { data: session, error } = await admin.from('app_sessions').select('access_link_id,device_id').eq('user_id', user.id).maybeSingle()
