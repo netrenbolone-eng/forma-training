@@ -1,0 +1,10 @@
+{
+  "title": "BodyParts3D",
+  "author": "The Database Center for Life Science",
+  "source": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/",
+  "license": "CC Attribution 4.0 International",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "note": "3D models from BodyParts3D database. Left/right pairs merged into logical muscle IDs.",
+  "convertedAt": "2026-11-26T14:31:01.465Z",
+  "muscleCount": 20
+}

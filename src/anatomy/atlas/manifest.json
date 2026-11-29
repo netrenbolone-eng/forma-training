@@ -1,0 +1,453 @@
+{
+  "source": {
+    "title": "BodyParts3D",
+    "author": "The Database Center for Life Science",
+    "source": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/",
+    "license": "CC Attribution 4.0 International",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "note": "Anatomical 3D models from BodyParts3D database. Left/right pairs merged into logical muscle IDs."
+  },
+  "generatedAt": "2026-11-26T14:13:16.580Z",
+  "muscles": [
+    {
+      "muscle_id": "pectoralis-major",
+      "name_ru": "Большая грудная",
+      "name_latin": "Pectoralis major",
+      "group": "Грудь",
+      "view": "front",
+      "origin": "Ключичная часть: медиальная половина ключицы; грудинно-рёберная: грудина и хрящи I–VI рёбер",
+      "insertion": "Гребень большого бугорка плечевой кости",
+      "function": "Приведение, горизонтальное приведение и внутренняя ротация плеча",
+      "atlas_object_ids": [
+        "FJ1446",
+        "FJ1446M",
+        "FJ1447",
+        "FJ1447M",
+        "FJ1464",
+        "FJ1464M"
+      ],
+      "glb": "atlas/pectoralis-major.glb"
+    },
+    {
+      "muscle_id": "deltoid-anterior",
+      "name_ru": "Передняя часть дельтовидной",
+      "name_latin": "Deltoideus, pars clavicularis",
+      "group": "Плечи",
+      "view": "front",
+      "origin": "Латеральная треть ключицы",
+      "insertion": "Дельтовидная бугристость плечевой кости",
+      "function": "Сгибание и внутренняя ротация плеча",
+      "atlas_object_ids": [
+        "FJ1467",
+        "FJ1467M",
+        "FJ1468",
+        "FJ1468M",
+        "FJ1513",
+        "FJ1513M"
+      ],
+      "glb": "atlas/deltoid-anterior.glb"
+    },
+    {
+      "muscle_id": "deltoid-lateral",
+      "name_ru": "Средняя часть дельтовидной",
+      "name_latin": "Deltoideus, pars acromialis",
+      "group": "Плечи",
+      "view": "front",
+      "origin": "Акромион лопатки",
+      "insertion": "Дельтовидная бугристость плечевой кости",
+      "function": "Отведение плеча",
+      "atlas_object_ids": [],
+      "glb": "atlas/deltoid-lateral.glb"
+    },
+    {
+      "muscle_id": "biceps-brachii",
+      "name_ru": "Двуглавая мышца плеча",
+      "name_latin": "Biceps brachii",
+      "group": "Руки",
+      "view": "front",
+      "origin": "Длинная головка: надсуставной бугорок лопатки; короткая: клювовидный отросток",
+      "insertion": "Бугристость лучевой кости и апоневроз двуглавой мышцы",
+      "function": "Сгибание локтя и супинация предплечья",
+      "atlas_object_ids": [
+        "FJ1478",
+        "FJ1478M",
+        "FJ1512",
+        "FJ1512M"
+      ],
+      "glb": "atlas/biceps-brachii.glb"
+    },
+    {
+      "muscle_id": "brachialis",
+      "name_ru": "Плечевая мышца",
+      "name_latin": "Brachialis",
+      "group": "Руки",
+      "view": "front",
+      "origin": "Передняя поверхность дистальной половины плечевой кости",
+      "insertion": "Бугристость локтевой кости и венечный отросток",
+      "function": "Сгибание локтевого сустава",
+      "atlas_object_ids": [
+        "FJ1486",
+        "FJ1486M",
+        "FJ1488",
+        "FJ1488M"
+      ],
+      "glb": "atlas/brachialis.glb"
+    },
+    {
+      "muscle_id": "rectus-abdominis",
+      "name_ru": "Прямая мышца живота",
+      "name_latin": "Rectus abdominis",
+      "group": "Кор",
+      "view": "front",
+      "origin": "Лобковый гребень и лобковый симфиз",
+      "insertion": "Мечевидный отросток и хрящи V–VII рёбер",
+      "function": "Сгибание туловища, стабилизация таза",
+      "atlas_object_ids": [],
+      "glb": "atlas/rectus-abdominis.glb"
+    },
+    {
+      "muscle_id": "external-oblique",
+      "name_ru": "Наружная косая мышца живота",
+      "name_latin": "Obliquus externus abdominis",
+      "group": "Кор",
+      "view": "front",
+      "origin": "Наружные поверхности V–XII рёбер",
+      "insertion": "Белая линия живота, лобковый бугорок, передняя часть подвздошного гребня",
+      "function": "Ротация и боковое сгибание туловища",
+      "atlas_object_ids": [
+        "FJ1452",
+        "FJ1452M"
+      ],
+      "glb": "atlas/external-oblique.glb"
+    },
+    {
+      "muscle_id": "serratus-anterior",
+      "name_ru": "Передняя зубчатая",
+      "name_latin": "Serratus anterior",
+      "group": "Грудь",
+      "view": "front",
+      "origin": "Наружные поверхности I–VIII/IX рёбер",
+      "insertion": "Передняя поверхность медиального края лопатки",
+      "function": "Протракция и вращение лопатки вверх",
+      "atlas_object_ids": [
+        "FJ1459",
+        "FJ1459M"
+      ],
+      "glb": "atlas/serratus-anterior.glb"
+    },
+    {
+      "muscle_id": "quadriceps",
+      "name_ru": "Четырёхглавая мышца бедра",
+      "name_latin": "Quadriceps femoris",
+      "group": "Ноги",
+      "view": "front",
+      "origin": "Бедренная кость и передняя нижняя подвздошная ость",
+      "insertion": "Надколенник и бугристость большеберцовой кости через связку надколенника",
+      "function": "Разгибание колена; прямая мышца сгибает бедро",
+      "atlas_object_ids": [
+        "FJ1433",
+        "FJ1433M",
+        "FJ1441",
+        "FJ1441M",
+        "FJ1442",
+        "FJ1442M",
+        "FJ1443",
+        "FJ1443M"
+      ],
+      "glb": "atlas/quadriceps.glb"
+    },
+    {
+      "muscle_id": "adductors",
+      "name_ru": "Приводящие мышцы бедра",
+      "name_latin": "Adductores femoris",
+      "group": "Ноги",
+      "view": "front",
+      "origin": "Лобковая и седалищная кости",
+      "insertion": "Шероховатая линия и медиальная поверхность бедренной кости",
+      "function": "Приведение бедра",
+      "atlas_object_ids": [
+        "FJ1401",
+        "FJ1401M",
+        "FJ1402",
+        "FJ1402M",
+        "FJ1403",
+        "FJ1403M",
+        "FJ1404",
+        "FJ1404M"
+      ],
+      "glb": "atlas/adductors.glb"
+    },
+    {
+      "muscle_id": "tibialis-anterior",
+      "name_ru": "Передняя большеберцовая",
+      "name_latin": "Tibialis anterior",
+      "group": "Ноги",
+      "view": "front",
+      "origin": "Латеральный мыщелок и латеральная поверхность большеберцовой кости",
+      "insertion": "Медиальная клиновидная кость и основание I плюсневой",
+      "function": "Тыльное сгибание и инверсия стопы",
+      "atlas_object_ids": [
+        "FJ1439",
+        "FJ1439M"
+      ],
+      "glb": "atlas/tibialis-anterior.glb"
+    },
+    {
+      "muscle_id": "latissimus-dorsi",
+      "name_ru": "Широчайшая мышца спины",
+      "name_latin": "Latissimus dorsi",
+      "group": "Спина",
+      "view": "back",
+      "origin": "Остистые отростки T7–L5, грудопоясничная фасция, подвздошный гребень и нижние рёбра",
+      "insertion": "Дно межбугорковой борозды плечевой кости",
+      "function": "Разгибание, приведение и внутренняя ротация плеча",
+      "atlas_object_ids": [],
+      "glb": "atlas/latissimus-dorsi.glb"
+    },
+    {
+      "muscle_id": "trapezius",
+      "name_ru": "Трапециевидная",
+      "name_latin": "Trapezius",
+      "group": "Спина",
+      "view": "back",
+      "origin": "Верхняя выйная линия, наружный затылочный выступ, выйная связка, остистые отростки C7–T12",
+      "insertion": "Латеральная треть ключицы, акромион и ость лопатки",
+      "function": "Движение и стабилизация лопатки",
+      "atlas_object_ids": [
+        "FJ1520",
+        "FJ1520M",
+        "FJ1521",
+        "FJ1521M",
+        "FJ1554",
+        "FJ1554M"
+      ],
+      "glb": "atlas/trapezius.glb"
+    },
+    {
+      "muscle_id": "rhomboids",
+      "name_ru": "Ромбовидные мышцы",
+      "name_latin": "Rhomboidei",
+      "group": "Спина",
+      "view": "back",
+      "origin": "Остистые отростки C7–T5",
+      "insertion": "Медиальный край лопатки",
+      "function": "Ретракция и вращение лопатки вниз",
+      "atlas_object_ids": [
+        "FJ1536",
+        "FJ1536M",
+        "FJ1537",
+        "FJ1537M"
+      ],
+      "glb": "atlas/rhomboids.glb"
+    },
+    {
+      "muscle_id": "deltoid-posterior",
+      "name_ru": "Задняя часть дельтовидной",
+      "name_latin": "Deltoideus, pars spinalis",
+      "group": "Плечи",
+      "view": "back",
+      "origin": "Ость лопатки",
+      "insertion": "Дельтовидная бугристость плечевой кости",
+      "function": "Разгибание и наружная ротация плеча",
+      "atlas_object_ids": [],
+      "glb": "atlas/deltoid-posterior.glb"
+    },
+    {
+      "muscle_id": "triceps-brachii",
+      "name_ru": "Трёхглавая мышца плеча",
+      "name_latin": "Triceps brachii",
+      "group": "Руки",
+      "view": "back",
+      "origin": "Длинная головка: подсуставной бугорок лопатки; латеральная и медиальная: задняя поверхность плечевой кости",
+      "insertion": "Локтевой отросток локтевой кости",
+      "function": "Разгибание локтевого сустава",
+      "atlas_object_ids": [
+        "FJ1477",
+        "FJ1477M",
+        "FJ1479",
+        "FJ1479M",
+        "FJ1480",
+        "FJ1480M"
+      ],
+      "glb": "atlas/triceps-brachii.glb"
+    },
+    {
+      "muscle_id": "erector-spinae",
+      "name_ru": "Выпрямитель позвоночника",
+      "name_latin": "Erector spinae",
+      "group": "Спина",
+      "view": "back",
+      "origin": "Крестец, подвздошный гребень, остистые и поперечные отростки позвонков",
+      "insertion": "Рёбра, поперечные и остистые отростки верхних позвонков, сосцевидный отросток",
+      "function": "Разгибание и боковое сгибание позвоночника",
+      "atlas_object_ids": [],
+      "glb": "atlas/erector-spinae.glb"
+    },
+    {
+      "muscle_id": "gluteus-maximus",
+      "name_ru": "Большая ягодичная",
+      "name_latin": "Gluteus maximus",
+      "group": "Ягодицы",
+      "view": "back",
+      "origin": "Задняя поверхность подвздошной кости, крестец и копчик",
+      "insertion": "Ягодичная бугристость бедренной кости и подвздошно-большеберцовый тракт",
+      "function": "Разгибание и наружная ротация бедра",
+      "atlas_object_ids": [
+        "FJ1418",
+        "FJ1418M"
+      ],
+      "glb": "atlas/gluteus-maximus.glb"
+    },
+    {
+      "muscle_id": "gluteus-medius",
+      "name_ru": "Средняя ягодичная",
+      "name_latin": "Gluteus medius",
+      "group": "Ягодицы",
+      "view": "back",
+      "origin": "Наружная поверхность крыла подвздошной кости",
+      "insertion": "Большой вертел бедренной кости",
+      "function": "Отведение и стабилизация таза",
+      "atlas_object_ids": [
+        "FJ1419",
+        "FJ1419M"
+      ],
+      "glb": "atlas/gluteus-medius.glb"
+    },
+    {
+      "muscle_id": "hamstrings",
+      "name_ru": "Задняя группа бедра",
+      "name_latin": "Hamstrings",
+      "group": "Ноги",
+      "view": "back",
+      "origin": "Седалищный бугор (кроме короткой головки двуглавой мышцы)",
+      "insertion": "Головка малоберцовой кости и медиальная поверхность большеберцовой кости",
+      "function": "Сгибание колена и разгибание бедра",
+      "atlas_object_ids": [
+        "FJ1395",
+        "FJ1395M",
+        "FJ1435",
+        "FJ1435M",
+        "FJ1436",
+        "FJ1436M",
+        "FJ1444",
+        "FJ1444M"
+      ],
+      "glb": "atlas/hamstrings.glb"
+    },
+    {
+      "muscle_id": "gastrocnemius",
+      "name_ru": "Икроножная мышца",
+      "name_latin": "Gastrocnemius",
+      "group": "Ноги",
+      "view": "back",
+      "origin": "Медиальный и латеральный мыщелки бедренной кости",
+      "insertion": "Пяточная кость через пяточное сухожилие",
+      "function": "Подошвенное сгибание стопы, сгибание колена",
+      "atlas_object_ids": [
+        "FJ1394",
+        "FJ1394M",
+        "FJ1397",
+        "FJ1397M"
+      ],
+      "glb": "atlas/gastrocnemius.glb"
+    },
+    {
+      "muscle_id": "soleus",
+      "name_ru": "Камбаловидная мышца",
+      "name_latin": "Soleus",
+      "group": "Ноги",
+      "view": "back",
+      "origin": "Задняя поверхность головки и верхней части малоберцовой кости, камбаловидная линия большеберцовой",
+      "insertion": "Пяточная кость через пяточное сухожилие",
+      "function": "Подошвенное сгибание стопы",
+      "atlas_object_ids": [
+        "FJ1437",
+        "FJ1437M"
+      ],
+      "glb": "atlas/soleus.glb"
+    },
+    {
+      "muscle_id": "teres-major",
+      "name_ru": "Большая круглая мышца",
+      "name_latin": "Teres major",
+      "group": "Спина",
+      "view": "front",
+      "origin": "Задняя поверхность нижнего угла лопатки",
+      "insertion": "Медиальная губа межбугорковой борозды плечевой кости",
+      "function": "Приведение, разгибание и внутренняя ротация плеча",
+      "atlas_object_ids": [
+        "FJ1507",
+        "FJ1507M"
+      ],
+      "glb": "atlas/teres-major.glb"
+    },
+    {
+      "muscle_id": "infraspinatus",
+      "name_ru": "Подостная мышца",
+      "name_latin": "Infraspinatus",
+      "group": "Спина",
+      "view": "front",
+      "origin": "Подостная ямка лопатки",
+      "insertion": "Средняя площадка большого бугорка плечевой кости",
+      "function": "Наружная ротация плеча",
+      "atlas_object_ids": [
+        "FJ1500",
+        "FJ1500M"
+      ],
+      "glb": "atlas/infraspinatus.glb"
+    },
+    {
+      "muscle_id": "forearm-flexors",
+      "name_ru": "Сгибатели предплечья",
+      "name_latin": "Flexores antebrachii",
+      "group": "Руки",
+      "view": "front",
+      "origin": "Медиальный надмыщелок плечевой кости и кости предплечья",
+      "insertion": "Кости запястья, пястные кости и фаланги",
+      "function": "Сгибание кисти и пальцев",
+      "atlas_object_ids": [],
+      "glb": "atlas/forearm-flexors.glb"
+    },
+    {
+      "muscle_id": "forearm-extensors",
+      "name_ru": "Разгибатели предплечья",
+      "name_latin": "Extensores antebrachii",
+      "group": "Руки",
+      "view": "back",
+      "origin": "Латеральный надмыщелок плечевой кости и задняя поверхность костей предплечья",
+      "insertion": "Пястные кости и фаланги",
+      "function": "Разгибание кисти и пальцев",
+      "atlas_object_ids": [],
+      "glb": "atlas/forearm-extensors.glb"
+    },
+    {
+      "muscle_id": "iliopsoas",
+      "name_ru": "Подвздошно-поясничная",
+      "name_latin": "Iliopsoas",
+      "group": "Ноги",
+      "view": "front",
+      "origin": "Тела и поперечные отростки T12–L5, подвздошная ямка",
+      "insertion": "Малый вертел бедренной кости",
+      "function": "Сгибание бедра и стабилизация туловища",
+      "atlas_object_ids": [
+        "FJ1422",
+        "FJ1422M",
+        "FJ1431",
+        "FJ1431M"
+      ],
+      "glb": "atlas/iliopsoas.glb"
+    },
+    {
+      "muscle_id": "obliques-internal",
+      "name_ru": "Внутренняя косая мышца живота",
+      "name_latin": "Obliquus internus abdominis",
+      "group": "Кор",
+      "view": "front",
+      "origin": "Грудопоясничная фасция, подвздошный гребень, паховая связка",
+      "insertion": "Нижние рёбра, белая линия живота",
+      "function": "Ротация и боковое сгибание туловища",
+      "atlas_object_ids": [],
+      "glb": "atlas/obliques-internal.glb"
+    }
+  ]
+}

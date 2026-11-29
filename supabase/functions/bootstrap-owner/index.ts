@@ -1,3 +1,4 @@
+// bootstrap-owner: creates the single root owner link
 import { adminClient, jsonResponse, preflight, randomToken, sha256 } from '../_shared/auth.ts'
 
 Deno.serve(async (req) => {

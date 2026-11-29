@@ -1,6 +1,6 @@
 import type { ReactNode, SVGProps } from 'react'
 
-type IconName = 'home' | 'search' | 'message' | 'users' | 'chart' | 'back' | 'mic' | 'plus' | 'minus' | 'check' | 'arrow' | 'copy' | 'send' | 'play' | 'clock' | 'dumbbell' | 'close' | 'chevron'
+type IconName = 'home' | 'search' | 'message' | 'users' | 'chart' | 'back' | 'mic' | 'plus' | 'minus' | 'check' | 'arrow' | 'copy' | 'send' | 'play' | 'clock' | 'dumbbell' | 'close' | 'chevron' | 'atlas';
 
 const paths: Record<IconName, ReactNode> = {
   home: <><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></>,
@@ -21,6 +21,7 @@ const paths: Record<IconName, ReactNode> = {
   dumbbell: <><path d="M6 9v6M3 10v4M18 9v6M21 10v4M6 12h12"/></>,
   close: <><path d="m6 6 12 12M18 6 6 18"/></>,
   chevron: <path d="m7 10 5 5 5-5"/>,
+  atlas: <><circle cx="12" cy="12" r="8"/><path d="M8 12h8M12 8v8"/></>,
 }
 
 export function Icon({ name, size = 20, strokeWidth = 1.8, ...props }: SVGProps<SVGSVGElement> & { name: IconName; size?: number; strokeWidth?: number }) {

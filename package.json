@@ -10,6 +10,7 @@
     "test": "vitest",
     "test:run": "vitest run",
     "import-atlas": "node scripts/import-atlas.mjs",
+    "process-atlas": "node scripts/process-atlas.mjs",
     "cap:sync": "npm run build && npx cap sync",
     "cap:add:android": "npx cap add android",
     "validate": "node scripts/validate-project.mjs",
@@ -17,9 +18,12 @@
   },
   "dependencies": {
     "@capacitor/core": "^8.6.2",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
     "@supabase/supabase-js": "^2.57.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "three": "^0.174.0",
     "zod": "^3.25.76"
   },
   "devDependencies": {
@@ -27,6 +31,7 @@
     "@capacitor/cli": "^8.6.2",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
+    "@types/three": "^0.174.0",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.5.1",

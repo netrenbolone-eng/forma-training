@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Icon } from './components/Icons'
 import { MuscleMap } from './components/MuscleMap'
+import { Atlas3D } from './components/Atlas3D'
+import { AtlasAttribution } from './components/AtlasAttribution'
 import attribution from './anatomy/ATTRIBUTION.json'
 import catalogue from './data/exercises.json'
 import { t } from './i18n'
@@ -12,7 +14,7 @@ import { supabase } from './lib/supabase'
 import { fnErrorText } from './lib/fn'
 import { metaGet } from './lib/idb'
 
-type Page = 'today' | 'detail' | 'recording' | 'search' | 'agent' | 'trainer' | 'program' | 'history' | 'install'
+type Page = 'today' | 'detail' | 'recording' | 'search' | 'agent' | 'trainer' | 'program' | 'history' | 'install' | 'atlas'
 type ChatMessage = { id: number; from: 'agent' | 'user'; text: string }
 type ProgramRow = { id: string; exerciseId: string; name: string; sets: number; reps: number; weight: number; comment: string }
 type TrainerClient = { id: string; name: string; active: boolean; paid_until?: string | null; devices_count?: number; workouts_count?: number; today_exercises?: number; today_sets?: number; last_seen?: string | null; last_workout_at?: string | null; progress?: string }
@@ -465,7 +467,7 @@ export function App() {
     go('program')
   }
 
-  const go = (target: 'today' | 'detail' | 'recording' | 'search' | 'agent' | 'trainer' | 'program' | 'history' | 'install') => setPage(target)
+  const go = (target: 'today' | 'detail' | 'recording' | 'search' | 'agent' | 'trainer' | 'program' | 'history' | 'install' | 'atlas') => setPage(target)
   const goBack = () => setPage('today')
   const minutes = String(Math.floor(restSeconds / 60)).padStart(2, '0')
   const seconds = String(restSeconds % 60).padStart(2, '0')
@@ -720,6 +722,14 @@ export function App() {
             <button className="button button--light button--wide" onClick={() => { syncOutbox().then((result) => { setPending(result.pending); notify(t('common.syncComplete')) }) }}>{t('common.syncNow')}</button>
           </>
         )}
+
+        {page === 'atlas' && (
+          <>
+            <PageBack onClick={goBack} title={t('atlas.title')} />
+            <Atlas3D selectedExercise={selectedRecord ?? undefined} onMuscleSelect={() => {}} />
+            <AtlasAttribution />
+          </>
+        )}
       </main>
 
       {page !== 'recording' && <nav className="bottom-nav" aria-label={t('nav.aria')}>
@@ -728,6 +738,7 @@ export function App() {
         <NavButton active={page === 'agent'} icon="message" label={t('nav.agent')} onClick={() => go('agent')} />
         <NavButton active={page === 'trainer' || page === 'program'} icon="users" label={t(role === 'client' ? 'nav.coach' : 'nav.trainer')} onClick={() => go(role === 'client' ? 'program' : 'trainer')} />
         <NavButton active={page === 'history'} icon="chart" label={t('nav.history')} onClick={() => go('history')} />
+        <NavButton active={page === 'atlas'} icon="users" label={t('nav.atlas')} onClick={() => go('atlas')} />
       </nav>}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
