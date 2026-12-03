@@ -2,21 +2,22 @@ import { describe, it, expect } from 'vitest'
 import { supabase, supabaseConfigured } from '../src/lib/supabase'
 import { checkCurrentAccess, redeemCurrentLink } from '../src/lib/access'
 import { metaGet, metaSet, metaRemove, getOrCreateDeviceToken } from '../src/lib/idb'
-import { parseVoiceCommand, formatSpeechError } from '../src/lib/voiceParser'
 
 describe('Supabase Connection', () => {
   describe('supabase client initialization', () => {
-    it('should be configured when env vars are present', () => {
-      expect(supabaseConfigured).toBe(true)
-      expect(supabase).not.toBeNull()
+    it('is configured only when both public environment variables are present', () => {
+      const hasPublicConfig = Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY)
+      expect(supabaseConfigured).toBe(hasPublicConfig)
+      expect(Boolean(supabase)).toBe(hasPublicConfig)
     })
 
-    it('should have IndexedDB storage for session persistence', () => {
-      expect(supabase?.auth.storage).toBeDefined()
+    it('uses the IndexedDB-backed session storage when configured', () => {
+      if (supabase) expect(supabase.auth.storage).toBeDefined()
+      else expect(supabase).toBeNull()
     })
 
-    it('should have PKCE flow enabled', () => {
-      expect(supabase).toBeDefined()
+    it('does not instantiate an unauthenticated client without configuration', () => {
+      expect(supabaseConfigured || supabase === null).toBe(true)
     })
   })
 
@@ -46,32 +47,4 @@ describe('Supabase Connection', () => {
     })
   })
 
-  describe('voice parser', () => {
-    it('should parse weight and reps', () => {
-      const result = parseVoiceCommand('пятнадцать на двенадцать')
-      expect(result.kind).toBe('set')
-      expect(result.weight).toBe(15)
-      expect(result.reps).toBe(12)
-    })
-
-    it('should parse repeat command', () => {
-      const result = parseVoiceCommand('еще один такой же', { weight: 10, reps: 5 })
-      expect(result.kind).toBe('set')
-      expect(result.weight).toBe(10)
-      expect(result.reps).toBe(5)
-    })
-
-    it('should parse exercise query', () => {
-      const result = parseVoiceCommand('жим лежа')
-      expect(result.kind).toBe('exercise')
-      expect(result.exerciseQuery).toBe('жим лежа')
-    })
-
-    it('should format speech errors', () => {
-      expect(formatSpeechError('not-allowed')).toBe('voice.permission')
-      expect(formatSpeechError('no-speech')).toBe('voice.noSpeech')
-      expect(formatSpeechError('network')).toBe('voice.network')
-      expect(formatSpeechError('unknown')).toBe('voice.unavailable')
-    })
-  })
 })

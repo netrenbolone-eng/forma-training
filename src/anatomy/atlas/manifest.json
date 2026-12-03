@@ -1,13 +1,13 @@
 {
   "source": {
-    "title": "BodyParts3D",
-    "author": "The Database Center for Life Science",
-    "source": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/",
-    "license": "CC Attribution 4.0 International",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "note": "Anatomical 3D models from BodyParts3D database. Left/right pairs merged into logical muscle IDs."
+    "title": "Z-Anatomy / BodyParts3D",
+    "author": "Lluís Vinent (Z-Anatomy); The Database Center for Life Science (BodyParts3D)",
+    "source": "https://github.com/LluisV/Z-Anatomy/tree/6c7f9016bd5899ac8edafd31b9900c151df42ed6/Resources/Models",
+    "license": "CC BY-SA 4.0; CC BY-SA 2.1 Japan",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "note": "Меши SkeletalSystem100.fbx и MuscularSystem100.fbx преобразованы в GLB, приведены к общей системе координат и нормализованы совместно. Из скелета удалены 9 отсоединённых тонких геометрических артефактов. FBX уже использует вертикальную ось Y и переднюю сторону +Z; стороны тела сохранены."
   },
-  "generatedAt": "2026-11-26T14:13:16.580Z",
+  "generatedAt": "2026-12-03T14:56:15.383Z",
   "muscles": [
     {
       "muscle_id": "pectoralis-major",
@@ -19,12 +19,10 @@
       "insertion": "Гребень большого бугорка плечевой кости",
       "function": "Приведение, горизонтальное приведение и внутренняя ротация плеча",
       "atlas_object_ids": [
-        "FJ1446",
-        "FJ1446M",
-        "FJ1447",
-        "FJ1447M",
-        "FJ1464",
-        "FJ1464M"
+        "Clavicular_head_of_pectoralis_major_muscler",
+        "Sternocostal_head_of_pectoralis_major_muscler",
+        "Clavicular_head_of_pectoralis_major_musclel",
+        "Sternocostal_head_of_pectoralis_major_musclel"
       ],
       "glb": "atlas/pectoralis-major.glb"
     },
@@ -38,12 +36,8 @@
       "insertion": "Дельтовидная бугристость плечевой кости",
       "function": "Сгибание и внутренняя ротация плеча",
       "atlas_object_ids": [
-        "FJ1467",
-        "FJ1467M",
-        "FJ1468",
-        "FJ1468M",
-        "FJ1513",
-        "FJ1513M"
+        "Clavicular_part_of_deltoid_muscler",
+        "Clavicular_part_of_deltoid_musclel"
       ],
       "glb": "atlas/deltoid-anterior.glb"
     },
@@ -56,7 +50,10 @@
       "origin": "Акромион лопатки",
       "insertion": "Дельтовидная бугристость плечевой кости",
       "function": "Отведение плеча",
-      "atlas_object_ids": [],
+      "atlas_object_ids": [
+        "Acromial_part_of_deltoid_muscler",
+        "Acromial_part_of_deltoid_musclel"
+      ],
       "glb": "atlas/deltoid-lateral.glb"
     },
     {
@@ -69,10 +66,10 @@
       "insertion": "Бугристость лучевой кости и апоневроз двуглавой мышцы",
       "function": "Сгибание локтя и супинация предплечья",
       "atlas_object_ids": [
-        "FJ1478",
-        "FJ1478M",
-        "FJ1512",
-        "FJ1512M"
+        "Short_head_of_biceps_brachiir",
+        "Long_head_of_biceps_brachiir",
+        "Long_head_of_biceps_brachiil",
+        "Short_head_of_biceps_brachiil"
       ],
       "glb": "atlas/biceps-brachii.glb"
     },
@@ -86,10 +83,8 @@
       "insertion": "Бугристость локтевой кости и венечный отросток",
       "function": "Сгибание локтевого сустава",
       "atlas_object_ids": [
-        "FJ1486",
-        "FJ1486M",
-        "FJ1488",
-        "FJ1488M"
+        "Brachialis_muscler",
+        "Brachialis_musclel"
       ],
       "glb": "atlas/brachialis.glb"
     },
@@ -102,7 +97,10 @@
       "origin": "Лобковый гребень и лобковый симфиз",
       "insertion": "Мечевидный отросток и хрящи V–VII рёбер",
       "function": "Сгибание туловища, стабилизация таза",
-      "atlas_object_ids": [],
+      "atlas_object_ids": [
+        "Rectus_abdominis_musclel",
+        "Rectus_abdominis_muscler"
+      ],
       "glb": "atlas/rectus-abdominis.glb"
     },
     {
@@ -115,8 +113,8 @@
       "insertion": "Белая линия живота, лобковый бугорок, передняя часть подвздошного гребня",
       "function": "Ротация и боковое сгибание туловища",
       "atlas_object_ids": [
-        "FJ1452",
-        "FJ1452M"
+        "External_abdominal_oblique_musclel",
+        "External_abdominal_oblique_muscler"
       ],
       "glb": "atlas/external-oblique.glb"
     },
@@ -130,8 +128,8 @@
       "insertion": "Передняя поверхность медиального края лопатки",
       "function": "Протракция и вращение лопатки вверх",
       "atlas_object_ids": [
-        "FJ1459",
-        "FJ1459M"
+        "Serratus_anterior_musclel",
+        "Serratus_anterior_muscler"
       ],
       "glb": "atlas/serratus-anterior.glb"
     },
@@ -145,14 +143,14 @@
       "insertion": "Надколенник и бугристость большеберцовой кости через связку надколенника",
       "function": "Разгибание колена; прямая мышца сгибает бедро",
       "atlas_object_ids": [
-        "FJ1433",
-        "FJ1433M",
-        "FJ1441",
-        "FJ1441M",
-        "FJ1442",
-        "FJ1442M",
-        "FJ1443",
-        "FJ1443M"
+        "Vastus_medialis_musclel",
+        "Vastus_lateralis_muscler",
+        "Vastus_medialis_muscler",
+        "Rectus_femoris_muscler",
+        "Vastus_intermedius_musclel",
+        "Vastus_intermedius_muscler",
+        "Rectus_femoris_musclel",
+        "Vastus_lateralis_musclel"
       ],
       "glb": "atlas/quadriceps.glb"
     },
@@ -166,14 +164,12 @@
       "insertion": "Шероховатая линия и медиальная поверхность бедренной кости",
       "function": "Приведение бедра",
       "atlas_object_ids": [
-        "FJ1401",
-        "FJ1401M",
-        "FJ1402",
-        "FJ1402M",
-        "FJ1403",
-        "FJ1403M",
-        "FJ1404",
-        "FJ1404M"
+        "Adductor_brevisr",
+        "Adductor_longusl",
+        "Adductor_brevisl",
+        "Adductor_magnusl",
+        "Adductor_longusr",
+        "Adductor_magnusr"
       ],
       "glb": "atlas/adductors.glb"
     },
@@ -187,8 +183,8 @@
       "insertion": "Медиальная клиновидная кость и основание I плюсневой",
       "function": "Тыльное сгибание и инверсия стопы",
       "atlas_object_ids": [
-        "FJ1439",
-        "FJ1439M"
+        "Tibialis_anterior_musclel",
+        "Tibialis_anterior_muscler"
       ],
       "glb": "atlas/tibialis-anterior.glb"
     },
@@ -201,7 +197,10 @@
       "origin": "Остистые отростки T7–L5, грудопоясничная фасция, подвздошный гребень и нижние рёбра",
       "insertion": "Дно межбугорковой борозды плечевой кости",
       "function": "Разгибание, приведение и внутренняя ротация плеча",
-      "atlas_object_ids": [],
+      "atlas_object_ids": [
+        "Latissimus_dorsi_muscler",
+        "Latissimus_dorsi_musclel"
+      ],
       "glb": "atlas/latissimus-dorsi.glb"
     },
     {
@@ -214,12 +213,12 @@
       "insertion": "Латеральная треть ключицы, акромион и ость лопатки",
       "function": "Движение и стабилизация лопатки",
       "atlas_object_ids": [
-        "FJ1520",
-        "FJ1520M",
-        "FJ1521",
-        "FJ1521M",
-        "FJ1554",
-        "FJ1554M"
+        "Transverse_part_of_trapezius_muscler",
+        "Ascending_part_of_trapezius_muscler",
+        "Ascending_part_of_trapezius_musclel",
+        "Transverse_part_of_trapezius_musclel",
+        "Descending_part_of_trapezius_muscler",
+        "Descending_part_of_trapezius_musclel"
       ],
       "glb": "atlas/trapezius.glb"
     },
@@ -233,10 +232,10 @@
       "insertion": "Медиальный край лопатки",
       "function": "Ретракция и вращение лопатки вниз",
       "atlas_object_ids": [
-        "FJ1536",
-        "FJ1536M",
-        "FJ1537",
-        "FJ1537M"
+        "Rhomboid_minor_muscler",
+        "Rhomboid_minor_musclel",
+        "Rhomboid_major_muscler",
+        "Rhomboid_major_musclel"
       ],
       "glb": "atlas/rhomboids.glb"
     },
@@ -249,7 +248,10 @@
       "origin": "Ость лопатки",
       "insertion": "Дельтовидная бугристость плечевой кости",
       "function": "Разгибание и наружная ротация плеча",
-      "atlas_object_ids": [],
+      "atlas_object_ids": [
+        "Scapular_spinal_part_of_deltoid_musclel",
+        "Scapular_spinal_part_of_deltoid_muscler"
+      ],
       "glb": "atlas/deltoid-posterior.glb"
     },
     {
@@ -262,12 +264,12 @@
       "insertion": "Локтевой отросток локтевой кости",
       "function": "Разгибание локтевого сустава",
       "atlas_object_ids": [
-        "FJ1477",
-        "FJ1477M",
-        "FJ1479",
-        "FJ1479M",
-        "FJ1480",
-        "FJ1480M"
+        "Medial_head_of_triceps_brachiil",
+        "Lateral_head_of_triceps_brachiil",
+        "Long_head_of_triceps_brachiir",
+        "Lateral_head_of_triceps_brachiir",
+        "Long_head_of_triceps_brachiil",
+        "Medial_head_of_triceps_brachiir"
       ],
       "glb": "atlas/triceps-brachii.glb"
     },
@@ -280,7 +282,22 @@
       "origin": "Крестец, подвздошный гребень, остистые и поперечные отростки позвонков",
       "insertion": "Рёбра, поперечные и остистые отростки верхних позвонков, сосцевидный отросток",
       "function": "Разгибание и боковое сгибание позвоночника",
-      "atlas_object_ids": [],
+      "atlas_object_ids": [
+        "Iliocostalis_thoracis_muscler",
+        "Iliocostalis_lumborum_muscler",
+        "Iliocostalis_thoracis_musclel",
+        "Iliocostalis_colli_muscler",
+        "Iliocostalis_lumborum_musclel",
+        "Iliocostalis_colli_muscle",
+        "Spinalis_thoracis_musclel",
+        "Spinalis_thoracis_muscler",
+        "Longissimus_colli_muscler",
+        "Longissimus_capitis_muscler",
+        "Longissimus_capitis_musclel",
+        "Longissimus_thoracis_muscler",
+        "Longissimus_colli_musclel",
+        "Longissimus_thoracis_musclel"
+      ],
       "glb": "atlas/erector-spinae.glb"
     },
     {
@@ -293,8 +310,8 @@
       "insertion": "Ягодичная бугристость бедренной кости и подвздошно-большеберцовый тракт",
       "function": "Разгибание и наружная ротация бедра",
       "atlas_object_ids": [
-        "FJ1418",
-        "FJ1418M"
+        "Gluteus_maximus_musclel",
+        "Gluteus_maximus_muscler"
       ],
       "glb": "atlas/gluteus-maximus.glb"
     },
@@ -308,8 +325,8 @@
       "insertion": "Большой вертел бедренной кости",
       "function": "Отведение и стабилизация таза",
       "atlas_object_ids": [
-        "FJ1419",
-        "FJ1419M"
+        "Gluteus_medius_muscler",
+        "Gluteus_medius_musclel"
       ],
       "glb": "atlas/gluteus-medius.glb"
     },
@@ -323,14 +340,14 @@
       "insertion": "Головка малоберцовой кости и медиальная поверхность большеберцовой кости",
       "function": "Сгибание колена и разгибание бедра",
       "atlas_object_ids": [
-        "FJ1395",
-        "FJ1395M",
-        "FJ1435",
-        "FJ1435M",
-        "FJ1436",
-        "FJ1436M",
-        "FJ1444",
-        "FJ1444M"
+        "Short_head_of_biceps_femorisl",
+        "Semitendinosus_muscler",
+        "Short_head_of_biceps_femorisr",
+        "Semimembranosus_muscler",
+        "Long_head_of_biceps_femorisl",
+        "Semitendinosus_musclel",
+        "Semimembranosus_musclel",
+        "Long_head_of_biceps_femorisr"
       ],
       "glb": "atlas/hamstrings.glb"
     },
@@ -344,10 +361,10 @@
       "insertion": "Пяточная кость через пяточное сухожилие",
       "function": "Подошвенное сгибание стопы, сгибание колена",
       "atlas_object_ids": [
-        "FJ1394",
-        "FJ1394M",
-        "FJ1397",
-        "FJ1397M"
+        "Lateral_head_of_gastrocnemiusl",
+        "Lateral_head_of_gastrocnemiusr",
+        "Medial_head_of_gastrocnemiusl",
+        "Medial_head_of_gastrocnemiusr"
       ],
       "glb": "atlas/gastrocnemius.glb"
     },
@@ -361,8 +378,8 @@
       "insertion": "Пяточная кость через пяточное сухожилие",
       "function": "Подошвенное сгибание стопы",
       "atlas_object_ids": [
-        "FJ1437",
-        "FJ1437M"
+        "Soleus_musclel",
+        "Soleus_muscler"
       ],
       "glb": "atlas/soleus.glb"
     },
@@ -376,8 +393,8 @@
       "insertion": "Медиальная губа межбугорковой борозды плечевой кости",
       "function": "Приведение, разгибание и внутренняя ротация плеча",
       "atlas_object_ids": [
-        "FJ1507",
-        "FJ1507M"
+        "Teres_major_musclel",
+        "Teres_major_muscler"
       ],
       "glb": "atlas/teres-major.glb"
     },
@@ -386,13 +403,13 @@
       "name_ru": "Подостная мышца",
       "name_latin": "Infraspinatus",
       "group": "Спина",
-      "view": "front",
+      "view": "back",
       "origin": "Подостная ямка лопатки",
       "insertion": "Средняя площадка большого бугорка плечевой кости",
       "function": "Наружная ротация плеча",
       "atlas_object_ids": [
-        "FJ1500",
-        "FJ1500M"
+        "Infraspinatus_musclel",
+        "Infraspinatus_muscler"
       ],
       "glb": "atlas/infraspinatus.glb"
     },
@@ -405,7 +422,16 @@
       "origin": "Медиальный надмыщелок плечевой кости и кости предплечья",
       "insertion": "Кости запястья, пястные кости и фаланги",
       "function": "Сгибание кисти и пальцев",
-      "atlas_object_ids": [],
+      "atlas_object_ids": [
+        "Flexor_digitorum_profundusl",
+        "Flexor_digitorum_profundusr",
+        "Flexor_pollicis_longusr",
+        "Flexor_pollicis_longusl",
+        "Palmaris_longus_muscler",
+        "Flexor_carpi_radialisl",
+        "Palmaris_longus_musclel",
+        "Flexor_carpi_radialisr"
+      ],
       "glb": "atlas/forearm-flexors.glb"
     },
     {
@@ -417,7 +443,22 @@
       "origin": "Латеральный надмыщелок плечевой кости и задняя поверхность костей предплечья",
       "insertion": "Пястные кости и фаланги",
       "function": "Разгибание кисти и пальцев",
-      "atlas_object_ids": [],
+      "atlas_object_ids": [
+        "Extensor_carpi_radialis_brevisl",
+        "Extensor_carpi_radialis_longusl",
+        "Extensor_digiti_minimil",
+        "Extensor_digiti_minimir",
+        "Extensor_carpi_radialis_brevisr",
+        "Extensor_carpi_radialis_longusr",
+        "Extensor_digitorumr",
+        "Extensor_digitoruml",
+        "Extensor_pollicis_longusr",
+        "Extensor_indicisl",
+        "Extensor_pollicis_brevisr",
+        "Extensor_pollicis_longusl",
+        "Extensor_indicisr",
+        "Extensor_pollicis_brevisl"
+      ],
       "glb": "atlas/forearm-extensors.glb"
     },
     {
@@ -430,10 +471,10 @@
       "insertion": "Малый вертел бедренной кости",
       "function": "Сгибание бедра и стабилизация туловища",
       "atlas_object_ids": [
-        "FJ1422",
-        "FJ1422M",
-        "FJ1431",
-        "FJ1431M"
+        "Psoas_majorr",
+        "Psoas_majorl",
+        "Iliacus_musclel",
+        "Iliacus_muscler"
       ],
       "glb": "atlas/iliopsoas.glb"
     },
@@ -446,8 +487,298 @@
       "origin": "Грудопоясничная фасция, подвздошный гребень, паховая связка",
       "insertion": "Нижние рёбра, белая линия живота",
       "function": "Ротация и боковое сгибание туловища",
-      "atlas_object_ids": [],
+      "atlas_object_ids": [
+        "Internal_abdominal_oblique_muscler",
+        "Internal_abdominal_oblique_musclel"
+      ],
       "glb": "atlas/obliques-internal.glb"
+    }
+  ],
+  "skeleton": "atlas/skeleton.glb",
+  "skeleton_object_ids": [
+    "Tibiar",
+    "Patellal",
+    "Tibial",
+    "Sesamoid_bones_of_footl",
+    "Sesamoid_bones_of_footr",
+    "Proximal_phalanx_of_third_finger_of_footl",
+    "Trochlea_of_phalanx_of_footi",
+    "Head_of_phalanx_of_footi",
+    "Base_of_phalanx_of_footi",
+    "Body_of_phalanx_of_footi",
+    "Proximal_phalanx_of_fourth_finger_of_footl",
+    "Distal_phalanx_of_third_finger_of_footr",
+    "Tuberosity_of_distal_phalanx_of_footj",
+    "Middle_phalanx_of_third_finger_of_footl",
+    "Middle_phalanx_of_fifth_finger_of_footr",
+    "Proximal_phalanx_of_first_finger_of_footr",
+    "Middle_phalanx_of_third_finger_of_footr",
+    "Proximal_phalanx_of_second_finger_of_footl",
+    "Distal_phalanx_of_second_finger_of_footr",
+    "Middle_phalanx_of_fifth_finger_of_footl",
+    "Distal_phalanx_of_first_finger_of_footr",
+    "Proximal_phalanx_of_fifth_finger_of_footl",
+    "Distal_phalanx_of_fifth_finger_of_footl",
+    "Middle_phalanx_of_fourth_finger_of_footr",
+    "Distal_phalanx_of_fourth_finger_of_footl",
+    "Distal_phalanx_of_second_finger_of_footl",
+    "Proximal_phalanx_of_third_finger_of_footr",
+    "Trochlea_of_phalanx_of_footj",
+    "Head_of_phalanx_of_footj",
+    "Base_of_phalanx_of_footj",
+    "Body_of_phalanx_of_footj",
+    "Distal_phalanx_of_fifth_finger_of_footr",
+    "Distal_phalanx_of_fourth_finger_of_footr",
+    "Distal_phalanx_of_third_finger_of_footl",
+    "Tuberosity_of_distal_phalanx_of_footi",
+    "Proximal_phalanx_of_fifth_finger_of_footr",
+    "Proximal_phalanx_of_first_finger_of_footl",
+    "Middle_phalanx_of_second_finger_of_footr",
+    "Middle_phalanx_of_second_finger_of_footl",
+    "Proximal_phalanx_of_fourth_finger_of_footr",
+    "Distal_phalanx_of_first_finger_of_footl",
+    "Proximal_phalanx_of_second_finger_of_footr",
+    "Middle_phalanx_of_fourth_finger_of_footl",
+    "Fourth_metatarsal_bonel",
+    "Fifth_metatarsal_boner",
+    "Fifth_metatarsal_bonej",
+    "First_metatarsal_boner",
+    "First_metatarsal_bonej",
+    "Second_metatarsal_bonel",
+    "Third_metatarsal_boner",
+    "Head_of_metatarsal_bonej",
+    "Body_of_metatarsal_bonej",
+    "Base_of_metatarsal_bonej",
+    "Metatarsal_bonesj",
+    "Third_metatarsal_bonel",
+    "Base_of_metatarsal_bonei",
+    "Body_of_metatarsal_bonei",
+    "Head_of_metatarsal_bonei",
+    "First_metatarsal_bonel",
+    "First_metatarsal_bonei",
+    "Fourth_metatarsal_boner",
+    "Second_metatarsal_boner",
+    "Fifth_metatarsal_bonel",
+    "Fifth_metatarsal_bonei",
+    "Intermediate_cuneiform_bonel",
+    "Talusr",
+    "Navicular_articular_surfacej",
+    "Lateral_cuneiform_bonel",
+    "Intermediate_cuneiform_boner",
+    "Cuboid_bonel",
+    "Tuberosity_of_cuboid_bonei",
+    "Calcaneusl",
+    "Tarsal_sinusi",
+    "Medial_cuneiform_bonel",
+    "Cuboid_boner",
+    "Tuberosity_of_cuboid_bonej",
+    "Navicular_boner",
+    "Tuberosity_of_navicular_bonej",
+    "Medial_cuneiform_boner",
+    "Talusl",
+    "Navicular_articular_surfacei",
+    "Tarsal_bonesj",
+    "Navicular_bonel",
+    "Tuberosity_of_navicular_bonei",
+    "Calcaneusr",
+    "Tarsal_sinusj",
+    "Lateral_cuneiform_boner",
+    "Bones_of_footj",
+    "Patellar",
+    "Femurl",
+    "Fibulal",
+    "Fibular",
+    "Bones_of_free_part_of_lower_limbj",
+    "Femurr",
+    "Hip_boner",
+    "Hip_bonel",
+    "Bones_of_pelvic_girdlej",
+    "Bones_of_lower_limbj",
+    "Sacrum",
+    "Vertebra_C6",
+    "Vertebra_C3",
+    "Vertebra_C7",
+    "Vertebra_C4",
+    "Vertebra_C5",
+    "Bones_of_vertebral_columnj",
+    "Vertebra_L5",
+    "Vertebra_L3",
+    "Vertebra_L4",
+    "Vertebra_L2",
+    "Vertebra_L1",
+    "Vertebra_T5",
+    "Vertebra_T11",
+    "Vertebra_T1",
+    "Vertebra_T6",
+    "Vertebra_T3",
+    "Vertebra_T4",
+    "Vertebra_T12",
+    "Vertebra_T7",
+    "Vertebra_T8",
+    "Vertebra_T9",
+    "Vertebra_T10",
+    "Vertebra_T2",
+    "Coccyx",
+    "Hyoid_bone",
+    "Greater_horn_of_hyoid_bonej",
+    "Lesser_horn_of_hyoid_bonej",
+    "Body_of_hyoid_bonej",
+    "Mandible",
+    "Extracranial_bones_of_headj",
+    "Parietal_bonel",
+    "Palatine_bonel",
+    "Lacrimal_bonel",
+    "Nasal_boner",
+    "Temporal_bonel",
+    "Ethmoid_bone",
+    "Middle_cells_of_ethmoid_bonel",
+    "Posterior_cells_of_ethmoid_boner",
+    "Posterior_cells_of_ethmoid_bonel",
+    "Anterior_cells_of_ethmoid_bonel",
+    "Middle_cells_of_ethmoid_boner",
+    "Anterior_cells_of_ethmoid_boner",
+    "Maxillar",
+    "Zygomatic_bonel",
+    "Occipital_bone",
+    "Bones_of_craniumj",
+    "Inferior_nasal_concha_bonel",
+    "Lacrimal_boner",
+    "Maxillal",
+    "Parietal_boner",
+    "Nasal_bonel",
+    "Frontal_bone",
+    "Sinus_of_frontal_bone",
+    "Palatine_boner",
+    "Sphenoid_bone",
+    "Sinus_of_sphenoid_bone",
+    "Zygomatic_boner",
+    "Temporal_boner",
+    "Inferior_nasal_concha_boner",
+    "Fourth_ribl",
+    "First_ribl",
+    "Fifth_ribl",
+    "Fifth_ribr",
+    "First_ribr",
+    "Third_ribl",
+    "Third_ribr",
+    "Seventh_ribr",
+    "Fourth_ribr",
+    "Seventh_ribl",
+    "Second_ribl",
+    "Sixth_ribl",
+    "Second_ribr",
+    "Sixth_ribr",
+    "Eighth_ribl",
+    "Tenth_ribr",
+    "Ninth_ribl",
+    "Ninth_ribr",
+    "Eighth_ribr",
+    "Twelfth_ribl",
+    "Twelfth_ribr",
+    "Eleventh_ribl",
+    "Eleventh_ribr",
+    "Tenth_ribl",
+    "Bones_of_thoraxj",
+    "Manubrium_of_sternum",
+    "Body_of_sternum",
+    "Ulnal",
+    "Proximal_phalanx_of_fifth_finger_of_handr",
+    "Proximal_phalanx_of_second_finger_of_handl",
+    "Distal_phalanx_of_fifth_finger_of_handl",
+    "Proximal_phalanx_of_first_finger_of_handr",
+    "Proximal_phalanx_of_second_finger_of_handr",
+    "Fifth_metacarpal_bonel",
+    "Scaphoid_bonel",
+    "Proximal_phalanx_of_third_finger_of_handr",
+    "Head_of_phalanx_of_handj",
+    "Base_of_phalanx_of_handj",
+    "Body_of_phalanx_of_handj",
+    "Trochlea_of_phalanx_of_handj",
+    "Middle_phalanx_of_fourth_finger_of_handr",
+    "Humerusr",
+    "Distal_phalanx_of_fourth_finger_of_handl",
+    "Middle_phalanx_of_second_finger_of_handl",
+    "Trapezium_bonel",
+    "Bones_of_free_part_of_upper_limbj",
+    "Third_metacarpal_bonel",
+    "Styloid_process_of_third_metacarpal_bonei",
+    "Head_of_metacarpal_bonei",
+    "Metacarpal_basei",
+    "Body_of_metacarpal_bonei",
+    "Fourth_metacarpal_boner",
+    "Second_metacarpal_boner",
+    "Fourth_metacarpal_bonel",
+    "Lunate_boner",
+    "Middle_phalanx_of_fifth_finger_of_handr",
+    "Triquetrum_boner",
+    "Scaphoid_boner",
+    "First_metacarpal_boner",
+    "Middle_phalanx_of_third_finger_of_handl",
+    "Bones_of_handj",
+    "Capitate_bonel",
+    "Middle_phalanx_of_fourth_finger_of_handl",
+    "Carpal_bonesj",
+    "Proximal_phalanx_of_fourth_finger_of_handr",
+    "Trapezoid_bonel",
+    "Lunate_bonel",
+    "Distal_phalanx_of_fourth_finger_of_handr",
+    "Distal_phalanx_of_first_finger_of_handl",
+    "Hamate_bonel",
+    "Ulnar",
+    "Distal_phalanx_of_third_finger_of_handl",
+    "Tuberosity_of_distal_phalanx_of_handi",
+    "Metacarpal_bonesj",
+    "Middle_phalanx_of_second_finger_of_handr",
+    "Radiusl",
+    "Carpal_articular_surfacei",
+    "Capitate_boner",
+    "Fifth_metacarpal_boner",
+    "Proximal_phalanx_of_first_finger_of_handl",
+    "Pisiform_boner",
+    "First_metacarpal_bonel",
+    "Pisiform_bonel",
+    "Proximal_phalanx_of_fifth_finger_of_handl",
+    "Second_metacarpal_bonel",
+    "Distal_phalanx_of_first_finger_of_handr",
+    "Humerusl",
+    "Triquetrum_bonel",
+    "Third_metacarpal_boner",
+    "Styloid_process_of_third_metacarpal_bonej",
+    "Metacarpal_basej",
+    "Body_of_metacarpal_bonej",
+    "Head_of_metacarpal_bonej",
+    "Distal_phalanx_of_fifth_finger_of_handr",
+    "Distal_phalanx_of_second_finger_of_handr",
+    "Proximal_phalanx_of_fourth_finger_of_handl",
+    "Hamate_boner",
+    "Trapezoid_boner",
+    "Distal_phalanx_of_third_finger_of_handr",
+    "Tuberosity_of_distal_phalanx_of_handj",
+    "Distal_phalanx_of_second_finger_of_handl",
+    "Trapezium_boner",
+    "Proximal_phalanx_of_third_finger_of_handl",
+    "Head_of_phalanx_of_handi",
+    "Base_of_phalanx_of_handi",
+    "Trochlea_of_phalanx_of_handi",
+    "Body_of_phalanx_of_handi",
+    "Middle_phalanx_of_fifth_finger_of_handl",
+    "Radiusr",
+    "Carpal_articular_surfacej",
+    "Middle_phalanx_of_third_finger_of_handr",
+    "Bones_of_upper_limbj",
+    "Bones_of_pectoral_girdlej",
+    "Scapular",
+    "Scapulal",
+    "Clavicler",
+    "Claviclel"
+  ],
+  "additionalSources": [
+    {
+      "title": "BodyParts3D",
+      "author": "The Database Center for Life Science",
+      "source": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/",
+      "license": "CC BY-SA 2.1 Japan",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.1/jp/"
     }
   ]
 }

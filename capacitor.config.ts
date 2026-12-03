@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
   appId: 'com.forma.training',
-  appName: 'FORMA',
+  appName: 'GymCore',
   webDir: 'dist',
   server: { androidScheme: 'https' },
 }

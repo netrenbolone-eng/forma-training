@@ -9,7 +9,7 @@ const PublishSchema = z.object({
     dayIndex: z.number().int().min(0),
     title: z.string().min(1),
     items: z.array(z.object({
-      exerciseId: z.string().uuid(),
+      exerciseId: z.string().min(1).max(100),
       sets: z.number().int().min(1).max(100),
       repsFrom: z.number().int().min(1).max(1000).optional(),
       repsTo: z.number().int().min(1).max(1000).optional(),
@@ -42,7 +42,15 @@ Deno.serve(async (req) => {
       if (progError || !program) return jsonResponse({ error: 'PROGRAM_NOT_FOUND' }, 404)
       if (program.trainer_link_id !== session.linkId && program.client_link_id !== session.linkId) return jsonResponse({ error: 'FORBIDDEN' }, 403)
 
-      const nextVersion = (program.version ?? 1) + 1
+      const { data: latestVersion, error: latestError } = await admin
+        .from('program_versions')
+        .select('version_number')
+        .eq('program_id', body.programId)
+        .order('version_number', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (latestError) throw latestError
+      const nextVersion = (latestVersion?.version_number ?? 0) + 1
 
       // Create new version row (program_version table is the snapshot)
       const { data: version, error: verError } = await admin.from('program_versions').insert({
@@ -78,7 +86,7 @@ Deno.serve(async (req) => {
           rir: it.rir ?? null,
           instruction: it.instruction ?? null,
           video_url: it.videoUrl ?? null,
-          sort_order: idx,
+          sort_order: it.sortOrder ?? idx,
         }))
         if (items.length) {
           const { error: ierr } = await admin.from('program_version_items').insert(items)
@@ -89,6 +97,7 @@ Deno.serve(async (req) => {
       // Bump program version and mark previous as not latest
       const { error: updError } = await admin.from('programs').update({
         version: nextVersion,
+        program_type: 'coach',
         updated_at: new Date().toISOString(),
       }).eq('id', body.programId)
       if (updError) throw updError

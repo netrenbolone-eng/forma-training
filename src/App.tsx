@@ -1,18 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Icon } from './components/Icons'
-import { MuscleMap } from './components/MuscleMap'
-import { Atlas3D } from './components/Atlas3D'
+import { BrandLockup } from './components/BrandLockup'
 import { AtlasAttribution } from './components/AtlasAttribution'
+import { ProgramDayTabs } from './components/ProgramDayTabs'
+import { CustomExerciseForm } from './components/CustomExerciseForm'
+import { ExerciseVisual } from './components/ExerciseVisual'
 import attribution from './anatomy/ATTRIBUTION.json'
 import catalogue from './data/exercises.json'
 import { t } from './i18n'
 import { buildAgentCard, findExercise, getMuscleDetails, getMuscleNames, matchUnknownExercise, type AgentCard, type ExerciseRecord } from './lib/agent'
 import { enqueueSet, startWorkoutSession, finishWorkoutSession, getActiveWorkoutSession, syncOutbox, pendingSetCount } from './lib/offlineQueue'
-import { formatSpeechError, parseVoiceCommand } from './lib/voiceParser'
-import { useRussianSpeech } from './lib/speech'
-import { supabase } from './lib/supabase'
+import { supabase, supabaseConfigured } from './lib/supabase'
 import { fnErrorText } from './lib/fn'
 import { metaGet } from './lib/idb'
+import { getProgramDayTitle, MAX_PROGRAM_DAYS } from './lib/programDays'
+import { loadCustomExercises } from './lib/customExercises'
+import { buildHistoryPoints } from './lib/history'
+
+const Atlas3D = lazy(() => import('./components/Atlas3D').then((module) => ({ default: module.Atlas3D })))
 
 type Page = 'today' | 'detail' | 'recording' | 'search' | 'agent' | 'trainer' | 'program' | 'history' | 'install' | 'atlas'
 type ChatMessage = { id: number; from: 'agent' | 'user'; text: string }
@@ -26,7 +31,6 @@ export function App() {
   const [page, setPage] = useState<Page>('today')
   const [todayExercises, setTodayExercises] = useState<TodayExercise[]>([])
   const [selected, setSelected] = useState<TodayExercise | null>(null)
-  const [anatomyView, setAnatomyView] = useState<'front' | 'back'>('front')
   const [weight, setWeight] = useState(15)
   const [reps, setReps] = useState(12)
   const [setsLogged, setSetsLogged] = useState(0)
@@ -35,11 +39,16 @@ export function App() {
   const [chatInput, setChatInput] = useState('')
   const [chat, setChat] = useState<ChatMessage[]>([{ id: 1, from: 'agent', text: t('agent.welcome') }])
   const [agentCard, setAgentCard] = useState<AgentCard | null>(null)
-  const [agentView, setAgentView] = useState<'front' | 'back'>('front')
   const [toast, setToast] = useState('')
   const [pending, setPending] = useState(0)
   const [programDay, setProgramDay] = useState(0)
+  const [programDays, setProgramDays] = useState<number[]>([0])
+  const [removedProgramDays, setRemovedProgramDays] = useState<number[]>([])
   const [programRows, setProgramRows] = useState<ProgramRow[]>([])
+  const [pendingProgramExercise, setPendingProgramExercise] = useState<ProgramRow | null>(null)
+  const [programLoading, setProgramLoading] = useState(false)
+  const [programLoadError, setProgramLoadError] = useState(false)
+  const [programEditing, setProgramEditing] = useState(false)
   const [clients, setClients] = useState<TrainerClient[]>([])
   const [clientsLoading, setClientsLoading] = useState(false)
   const [inviteUrl, setInviteUrl] = useState('')
@@ -49,31 +58,64 @@ export function App() {
   const [trainerBusy, setTrainerBusy] = useState(false)
   const [historyLogs, setHistoryLogs] = useState<HistoryLog[]>([])
   const [historyExerciseId, setHistoryExerciseId] = useState('ex-001')
+  const [historyPeriodDays, setHistoryPeriodDays] = useState(28)
   const [workoutSessionId, setWorkoutSessionId] = useState<string | null>(null)
   const [workoutStarted, setWorkoutStarted] = useState(false)
   const [workoutStartTime, setWorkoutStartTime] = useState<string | null>(null)
   const [workoutCompleted, setWorkoutCompleted] = useState(false)
-  const [role, setRole] = useState<'owner' | 'user' | 'client'>('client')
+  const [role, setRole] = useState<'owner' | 'user' | 'client'>(supabaseConfigured ? 'client' : 'user')
   const [weeklyProgress, setWeeklyProgress] = useState<WeeklyProgress[]>([])
   const [lastSet, setLastSet] = useState<{ weight: number; reps: number } | null>(null)
-  const speechListeningRef = useRef<boolean>(false)
+  const [customExercises, setCustomExercises] = useState<ExerciseRecord[]>([])
+  const [customExerciseFormOpen, setCustomExerciseFormOpen] = useState(false)
 
-  const visibleHistoryLogs = useMemo(() => historyLogs.filter((row) => row.exercise_id === historyExerciseId), [historyLogs, historyExerciseId])
+  const allExercises = useMemo(() => [...catalogue, ...customExercises], [customExercises])
+  const visibleHistoryLogs = useMemo(() => {
+    const since = Date.now() - historyPeriodDays * 86400000
+    return historyLogs.filter((row) => row.exercise_id === historyExerciseId && new Date(row.performed_at).getTime() >= since)
+  }, [historyLogs, historyExerciseId, historyPeriodDays])
+  const historyWeekLogs = useMemo(
+    () => visibleHistoryLogs.filter((row) => new Date(row.performed_at).getTime() >= Date.now() - 7 * 86400000),
+    [visibleHistoryLogs],
+  )
+  const historyWeeklyVolume = historyWeekLogs.reduce((sum, row) => sum + row.weight_kg * row.reps, 0) / 1000
+  const historyWeightChange = visibleHistoryLogs.length > 1
+    ? visibleHistoryLogs[visibleHistoryLogs.length - 1].weight_kg - visibleHistoryLogs[0].weight_kg
+    : null
 
-  const selectedRecord = useMemo(() => catalogue.find((item) => item.id === selected?.exerciseId) as ExerciseRecord | undefined, [selected])
+  const selectedRecord = useMemo(() => allExercises.find((item) => item.id === selected?.exerciseId) as ExerciseRecord | undefined, [allExercises, selected])
   const selectedCard = useMemo(() => selectedRecord ? buildAgentCard(selectedRecord) : null, [selectedRecord])
+  const agentExercise = useMemo(
+    () => agentCard ? allExercises.find((item) => item.id === agentCard.exerciseId) as ExerciseRecord | undefined : undefined,
+    [agentCard, allExercises],
+  )
   const doneCount = todayExercises.filter((item) => item.completed).length
   const progress = todayExercises.length ? Math.round((doneCount / todayExercises.length) * 100) : 0
   const filteredExercises = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('ru').replace(/ё/g, 'е')
-    if (!normalized) return catalogue.slice(0, 12)
-    return catalogue.filter((item) => [item.name_ru, item.name_latin, ...item.aliases].some((value) => value.toLocaleLowerCase('ru').replace(/ё/g, 'е').includes(normalized)))
-  }, [query])
+    if (!normalized) return allExercises.slice(0, 12)
+    return allExercises.filter((item) => [item.name_ru, item.name_latin, ...item.aliases].some((value) => value.toLocaleLowerCase('ru').replace(/ё/g, 'е').includes(normalized)))
+  }, [allExercises, query])
 
   const notify = useCallback((message: string) => {
     setToast(message)
     window.setTimeout(() => setToast(''), 2600)
   }, [])
+
+  useEffect(() => {
+    if (role === 'client') {
+      setCustomExercises([])
+      return
+    }
+    let cancelled = false
+    void loadCustomExercises()
+      .then((items) => { if (!cancelled) setCustomExercises(items) })
+      .catch((error: unknown) => {
+        console.error('Unable to load custom exercises.', error)
+        if (!cancelled) notify(t('customExercise.loadError'))
+      })
+    return () => { cancelled = true }
+  }, [notify, role])
 
   const loadTodayProgram = useCallback(async () => {
     if (!supabase) return
@@ -152,7 +194,7 @@ export function App() {
 
   const loadHistory = useCallback(async () => {
     if (!supabase) return
-    const since = new Date(Date.now() - 28 * 86400000).toISOString()
+    const since = new Date(Date.now() - 90 * 86400000).toISOString()
     const { data } = await supabase.from('set_logs').select('exercise_id,weight_kg,reps,performed_at').gte('performed_at', since).order('performed_at', { ascending: true }).limit(500)
     if (data) setHistoryLogs(data)
   }, [])
@@ -170,6 +212,7 @@ export function App() {
       const { data } = await supabase
         .from('set_logs')
         .select('exercise_id,weight_kg,reps,performed_at')
+        .eq('exercise_id', historyExerciseId)
         .gte('performed_at', weekStartStr)
         .lt('performed_at', weekEndStr)
       
@@ -185,22 +228,58 @@ export function App() {
       }
     }
     setWeeklyProgress(weeks)
-  }, [])
+  }, [historyExerciseId])
 
   const loadProgramForClient = useCallback(async (clientId: string | null) => {
     if (!supabase) return
-    let query = supabase.from('programs').select('id,program_days(id,day_index,title,program_items(id,exercise_id,sets,reps,target_weight_kg,comment,exercise:exercises(name_ru)))')
-    if (clientId) query = query.eq('client_link_id', clientId) as typeof query
-    const { data, error } = await query.order('created_at', { ascending: false }).limit(1).maybeSingle()
-    if (error || !data) { setProgramId(null); setProgramRows([]); return }
-    setProgramId(data.id)
-    const days = (data.program_days ?? []) as Array<{ id: string; day_index: number; program_items: Array<{ id: string; exercise_id: string; sets: number; reps: number; target_weight_kg: number; comment: string; exercise?: { name_ru?: string } }> }>
-    const day = days.find((item) => item.day_index === programDay) ?? days[0]
-    if (day) {
-      setProgramDay(day.day_index)
-      setProgramRows(day.program_items.map((item) => ({ id: item.id, exerciseId: item.exercise_id, name: item.exercise?.name_ru ?? item.exercise_id, sets: item.sets, reps: item.reps, weight: Number(item.target_weight_kg), comment: item.comment })))
-    } else setProgramRows([])
-  }, [programDay])
+    setProgramLoading(true)
+    setProgramLoadError(false)
+    try {
+      const targetClientId = clientId ?? await metaGet<string>('access-link-id')
+      if (!targetClientId) {
+        setProgramId(null)
+        setProgramRows([])
+        setProgramDays([0])
+        setProgramDay(0)
+        return
+      }
+      const { data, error } = await supabase
+        .from('programs')
+        .select('id,program_days(id,day_index,title,program_items(id,exercise_id,sets,reps,target_weight_kg,comment,exercise:exercises(name_ru)))')
+        .eq('client_link_id', targetClientId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (error) throw error
+      if (!data) {
+        setProgramId(null)
+        setProgramRows([])
+        setProgramDays([0])
+        setProgramDay(0)
+        return
+      }
+      setProgramId(data.id)
+      const days = ((data.program_days ?? []) as Array<{ id: string; day_index: number; title: string; program_items: Array<{ id: string; exercise_id: string; sets: number; reps: number; target_weight_kg: number; comment: string; exercise?: { name_ru?: string } }> }>)
+        .sort((left, right) => left.day_index - right.day_index)
+      const activeDays = days.filter((day) => !removedProgramDays.includes(day.day_index))
+      setProgramDays(activeDays.length ? activeDays.map((day) => day.day_index) : [0])
+      const day = activeDays.find((item) => item.day_index === programDay)
+      if (day) {
+        setProgramRows(day.program_items.map((item) => ({ id: item.id, exerciseId: item.exercise_id, name: item.exercise?.name_ru ?? item.exercise_id, sets: item.sets, reps: item.reps, weight: Number(item.target_weight_kg), comment: item.comment })))
+      } else {
+        setProgramRows([])
+        if (activeDays.length) setProgramDay(activeDays[0].day_index)
+      }
+    } catch (error) {
+      console.error('Unable to load program.', error)
+      setProgramLoadError(true)
+      setProgramId(null)
+      setProgramRows([])
+      notify(t('program.loadError'))
+    } finally {
+      setProgramLoading(false)
+    }
+  }, [programDay, removedProgramDays, notify])
 
   useEffect(() => {
     metaGet<string>('access-role').then((value) => value && setRole(value as 'owner' | 'user' | 'client'))
@@ -231,9 +310,18 @@ export function App() {
   }, [page, selectedClientId, loadHistory, notify])
 
   useEffect(() => {
-    if (page !== 'program' || !supabase) return
+    if (page !== 'program' || !supabase || programEditing) return
     loadProgramForClient(role === 'client' ? null : selectedClientId)
-  }, [page, role, selectedClientId, programDay, loadProgramForClient])
+  }, [page, role, selectedClientId, programDay, programEditing, loadProgramForClient])
+
+  useEffect(() => {
+    if (page !== 'program' || programLoading || programLoadError || !pendingProgramExercise) return
+    setProgramRows((rows) => rows.some((row) => row.exerciseId === pendingProgramExercise.exerciseId)
+      ? rows
+      : [...rows, pendingProgramExercise])
+    setProgramEditing(true)
+    setPendingProgramExercise(null)
+  }, [page, programLoading, programLoadError, pendingProgramExercise])
 
   useEffect(() => {
     if (page !== 'history' || !supabase) return
@@ -243,17 +331,9 @@ export function App() {
     return () => { if (supabase) supabase.removeChannel(channel) }
   }, [historyExerciseId, loadHistory, loadWeeklyProgress])
 
-  useEffect(() => {
-    if (!agentCard) return
-    const record = catalogue.find((item) => item.id === agentCard.exerciseId)
-    if (record) setAgentView(record.view as 'front' | 'back')
-  }, [agentCard?.exerciseId])
-
   const openExercise = (exercise: { exerciseId: string; name: string; id?: string; sets?: number; reps?: number; weight?: number; completed?: boolean; sort_order?: number }) => {
-    const record = catalogue.find((item) => item.id === exercise.exerciseId)
+    const record = allExercises.find((item) => item.id === exercise.exerciseId)
     const name = record?.name_ru ?? exercise.name
-    const recordData = catalogue.find((item) => item.id === exercise.exerciseId)
-    setAnatomyView((recordData?.view ?? 'front') as 'front' | 'back')
     setSelected({
       id: exercise.id ?? crypto.randomUUID(),
       exerciseId: exercise.exerciseId,
@@ -313,8 +393,7 @@ export function App() {
       return
     }
     
-    const source = speechListeningRef.current ? 'voice' : 'manual'
-    await enqueueSet({ exerciseId: exerciseId!, weight: nextWeight, reps: nextReps, workoutSessionId: sessionId, source })
+    await enqueueSet({ exerciseId: exerciseId!, weight: nextWeight, reps: nextReps, workoutSessionId: sessionId, source: 'manual' })
     setSetsLogged((value) => value + 1)
     setLastSet({ weight: nextWeight, reps: nextReps })
     setRestSeconds(72)
@@ -322,43 +401,6 @@ export function App() {
     setPending(result.pending)
     notify(result.synced ? t('recording.synced') : t('recording.queuedOffline'))
   }, [weight, reps, selected, workoutSessionId, notify])
-
-  const voiceError = useCallback((error: string) => {
-    const key = formatSpeechError(error)
-    notify(t(key))
-  }, [notify])
-
-  const voiceResult = useCallback((text: string) => {
-    if (page === 'search') {
-      setQuery(text)
-      return
-    }
-    const parsed = parseVoiceCommand(text, lastSet ?? undefined)
-    if (parsed.kind === 'set') {
-      const exercise = parsed.exerciseQuery ? findExercise(parsed.exerciseQuery) : undefined
-      if (exercise) {
-        const nextExercise: TodayExercise = { id: exercise.id, exerciseId: exercise.id, name: exercise.name_ru, sets: 3, reps: parsed.reps, weight: parsed.weight, completed: false, sort_order: 0 }
-        setSelected(nextExercise)
-        void recordSet(parsed.weight, parsed.reps, exercise.id)
-      } else {
-        setWeight(parsed.weight)
-        setReps(parsed.reps)
-        void recordSet(parsed.weight, parsed.reps)
-      }
-    } else if (parsed.kind === 'repeat') {
-      if (lastSet) void recordSet(lastSet.weight, lastSet.reps)
-      else notify(t('voice.repeatFirst'))
-    } else if (parsed.kind === 'exercise') {
-      const found = findExercise(parsed.exerciseQuery)
-      if (found) openExercise({ exerciseId: found.id, name: found.name_ru })
-      else { setQuery(parsed.exerciseQuery); setPage('search') }
-    } else {
-      notify(t('voice.notRecognized'))
-    }
-  }, [page, lastSet, recordSet, notify])
-
-  const speech = useRussianSpeech(voiceResult, voiceError)
-  useEffect(() => { speechListeningRef.current = speech.listening }, [speech.listening])
 
   const copyInvite = async () => {
     if (!supabase) { notify(t('trainer.inviteNeedsBackend')); return }
@@ -398,14 +440,16 @@ export function App() {
     setAgentCard(null)
     if (/техник|как делать|как выполнять|как правильно|покажи как/i.test(text)) {
       setChat((current) => [...current, { id: Date.now() + 1, from: 'agent', text: t('agent.technique') }])
-      const probable = findExercise(text)
+      const normalized = text.toLocaleLowerCase('ru').replace(/ё/g, 'е')
+      const probable = allExercises.find((exercise) => [exercise.name_ru, exercise.name_latin, ...exercise.aliases].some((value) => value.toLocaleLowerCase('ru').replace(/ё/g, 'е').includes(normalized))) ?? findExercise(text)
       if (probable) setAgentCard(buildAgentCard(probable))
       else {
         matchUnknownExercise(text).then((matched) => { if (matched) setAgentCard(matched) }).catch(() => undefined)
       }
       return
     }
-    const match = findExercise(text)
+    const normalized = text.toLocaleLowerCase('ru').replace(/ё/g, 'е')
+    const match = allExercises.find((exercise) => [exercise.name_ru, exercise.name_latin, ...exercise.aliases].some((value) => value.toLocaleLowerCase('ru').replace(/ё/g, 'е').includes(normalized))) ?? findExercise(text)
     if (match) {
       setAgentCard(buildAgentCard(match))
       setChat((current) => [...current, { id: Date.now() + 2, from: 'agent', text: t('agent.cardReady') }])
@@ -425,33 +469,72 @@ export function App() {
   }
 
   const addToProgram = (exercise: { id: string; name_ru: string; primary: string[]; synergists: string[]; antagonists: string[]; view: string; category: string }) => {
-    setProgramRows((rows) => rows.some((row) => row.exerciseId === exercise.id) ? rows : [...rows, {
+    if (role === 'client') return
+    const newRow: ProgramRow = {
       id: crypto.randomUUID(), exerciseId: exercise.id, name: exercise.name_ru, sets: 3, reps: 10, weight: 0, comment: t('program.commentText'),
-    }])
+    }
+    if (page === 'search' && supabase && !programId && !programEditing) {
+      setPendingProgramExercise(newRow)
+      setSelectedClientId(null)
+      setProgramLoadError(false)
+      setProgramLoading(true)
+      setPage('program')
+      return
+    }
+    setProgramRows((rows) => rows.some((row) => row.exerciseId === exercise.id) ? rows : [...rows, newRow])
+    setProgramEditing(true)
     notify(t('program.added'))
     if (page === 'search') setPage('program')
+  }
+
+  const addProgramDay = (dayIndex: number) => {
+    if (programDays.length >= MAX_PROGRAM_DAYS) return
+    if (programDays.includes(dayIndex)) return
+    setProgramDays((current) => [...current, dayIndex].sort((a, b) => a - b))
+    setRemovedProgramDays((current) => current.filter((day) => day !== dayIndex))
+    setProgramDay(dayIndex)
+    setProgramRows([])
+  }
+
+  const removeProgramDay = (dayIndex: number) => {
+    if (programDays.length <= 1) return
+    const updatedDays = programDays.filter((day) => day !== dayIndex)
+    setProgramDays(updatedDays)
+    setRemovedProgramDays((current) => [...new Set([...current, dayIndex])])
+    if (programDay === dayIndex) {
+      setProgramDay(updatedDays[0])
+      setProgramRows([])
+    }
   }
 
   const saveProgram = async () => {
     if (!supabase || role === 'client') return
     try {
-      const clientLinkId = selectedClientId ?? (role === 'user' ? await metaGet<string>('access-link-id') : null)
+      const creatorLinkId = role === 'owner' || role === 'user' ? await metaGet<string>('access-link-id') : null
+      const clientLinkId = selectedClientId ?? creatorLinkId
       if (!clientLinkId) { notify(t('program.saveError')); return }
       let nextProgramId = programId
       if (!nextProgramId) {
-        const { data, error } = await supabase.from('programs').insert({ client_link_id: clientLinkId, trainer_link_id: role === 'user' ? await metaGet<string>('access-link-id') : null, title: t(['program.dayA', 'program.dayB', 'program.dayC'][programDay]) }).select('id').single()
+        const { data, error } = await supabase.from('programs').insert({ client_link_id: clientLinkId, trainer_link_id: creatorLinkId, title: getProgramDayTitle(programDay) }).select('id').single()
         if (error) throw error
         nextProgramId = data.id
         setProgramId(nextProgramId)
       }
-      const { data: dayData, error: dayError } = await supabase.from('program_days').upsert({ program_id: nextProgramId, day_index: programDay, title: t(['program.dayA', 'program.dayB', 'program.dayC'][programDay]) }, { onConflict: 'program_id,day_index' }).select('id').single()
+      for (const removedDay of removedProgramDays) {
+        const { error } = await supabase.from('program_days').delete().eq('program_id', nextProgramId).eq('day_index', removedDay)
+        if (error) throw error
+      }
+      const { data: dayData, error: dayError } = await supabase.from('program_days').upsert({ program_id: nextProgramId, day_index: programDay, title: getProgramDayTitle(programDay) }, { onConflict: 'program_id,day_index' }).select('id').single()
       if (dayError) throw dayError
-      await supabase.from('program_items').delete().eq('program_day_id', dayData.id)
+      const { error: deleteItemsError } = await supabase.from('program_items').delete().eq('program_day_id', dayData.id)
+      if (deleteItemsError) throw deleteItemsError
       const rows = programRows.map((row, index) => ({ program_day_id: dayData.id, exercise_id: row.exerciseId, sets: row.sets, reps: row.reps, target_weight_kg: row.weight, comment: row.comment, sort_order: index }))
       if (rows.length) {
         const { error } = await supabase.from('program_items').insert(rows)
         if (error) throw error
       }
+      setRemovedProgramDays([])
+      setProgramEditing(false)
     } catch {
       notify(t('program.saveError'))
       return
@@ -462,8 +545,37 @@ export function App() {
   const startNewProgram = (clientId: string) => {
     setSelectedClientId(clientId)
     setProgramDay(0)
+    setProgramDays([0])
+    setRemovedProgramDays([])
     setProgramRows([])
+    setPendingProgramExercise(null)
     setProgramId(null)
+    setProgramLoading(false)
+    setProgramLoadError(false)
+    setProgramEditing(true)
+    go('program')
+  }
+
+  const beginProgramCreation = () => {
+    setSelectedClientId(null)
+    setProgramDay(0)
+    setProgramDays([0])
+    setRemovedProgramDays([])
+    setProgramRows([])
+    setPendingProgramExercise(null)
+    setProgramId(null)
+    setProgramLoading(false)
+    setProgramLoadError(false)
+    setProgramEditing(true)
+  }
+
+  const openProgramTab = () => {
+    if (page === 'program') return
+    setSelectedClientId(null)
+    setProgramEditing(false)
+    setPendingProgramExercise(null)
+    setProgramLoadError(false)
+    if (supabase) setProgramLoading(true)
     go('program')
   }
 
@@ -482,7 +594,7 @@ export function App() {
     <div className="app-shell">
       <div className="app-topline">
         <button className="brand-mark brand-mark-button" onClick={() => go('install')}>
-          <span className="brand-dot" />{t('appName')}
+          <BrandLockup />
         </button>
         <button className="topline-caption" onClick={() => go('install')}>
           {pending > 0 ? `${pending} {t('common.pendingSync')}` : workoutStarted ? t('workout.inProgress') : t('today.startHint')}
@@ -492,19 +604,29 @@ export function App() {
       <main className="app-content">
         {page === 'today' && (
           <>
-            <header className="page-heading page-heading--today">
-              <p className="eyebrow">{new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-              <h1>{t('today.title')}</h1>
-              <p className="muted lead">{todayExercises.length} {t('today.exerciseCount')} · {t('today.duration')}</p>
-            </header>
-            {!workoutStarted && !workoutCompleted && (
-              <div className="today-start-section">
-                <p className="muted">{todayExercises.length === 0 ? t('today.noProgram') : t('today.readyToStart')}</p>
-                <button className="button button--dark button--wide" onClick={startWorkout} disabled={todayExercises.length === 0}>
-                  {t('workout.start')}
-                </button>
+            <header className="today-hero">
+              <img className="today-hero-watermark" src="/gymcore-mark.svg" alt="" aria-hidden="true" />
+              <div className="today-hero-topline">
+                <BrandLockup className="today-hero-brand" />
+                <span className="today-hero-date">{new Date().toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
               </div>
-            )}
+              <div className="today-hero-copy">
+                <p className="today-hero-kicker">{todayExercises.length > 0 ? t('today.planReady') : t('today.greeting')}</p>
+                <h1>{todayExercises.length > 0 ? t('today.planTitle') : t('today.welcomeTitle')}</h1>
+                <p>{todayExercises.length > 0
+                  ? `${todayExercises.length} ${t('today.exerciseCount')} · ${t('today.duration')}`
+                  : t('today.welcomeText')}</p>
+              </div>
+              {!workoutStarted && !workoutCompleted && (
+                <button
+                  className="today-hero-cta"
+                  onClick={() => todayExercises.length > 0 ? startWorkout() : go('search')}
+                >
+                  {todayExercises.length > 0 ? t('workout.start') : t('today.exploreExercises')}
+                  <Icon name="arrow" size={18} />
+                </button>
+              )}
+            </header>
             {workoutStarted && !workoutCompleted && (
               <div className="workout-header">
                 <div className="workout-timer">{String(Math.floor(workoutDuration / 60)).padStart(2, '0')}:{String(workoutDuration % 60).padStart(2, '0')}</div>
@@ -549,7 +671,6 @@ export function App() {
             <div className="today-bottom-note"><Icon name="clock" size={16} /> {pending > 0 ? t('common.pendingOffline') : t('today.startHint')}</div>
             <div className="today-actions">
               <button className="button button--dark button--wide" onClick={() => openRecording(todayExercises.find((item) => !item.completed) ?? todayExercises[0])} disabled={todayExercises.length === 0}>{t('common.continue')} <Icon name="arrow" size={18} /></button>
-              <button className={`voice-button today-mic ${speech.listening ? 'is-listening' : ''}`} onClick={() => speech.listening ? speech.stop() : speech.start()} aria-label={t('common.voice')}><Icon name="mic" size={24} /></button>
             </div>
           </>
         )}
@@ -558,15 +679,34 @@ export function App() {
           <>
             <PageBack onClick={goBack} title={selected.name} />
             <section className="surface anatomy-card">
-              <div className="anatomy-view-toggle"><button className={anatomyView === 'front' ? 'is-selected' : ''} onClick={() => setAnatomyView('front')}>{t('exercise.front')}</button><button className={anatomyView === 'back' ? 'is-selected' : ''} onClick={() => setAnatomyView('back')}>{t('exercise.back')}</button></div>
-              <div className="anatomy-art"><MuscleMap primary={selectedCard?.primary} synergists={selectedCard?.synergists} antagonists={selectedCard?.antagonists} view={anatomyView} /></div>
-              <div className="legend-row"><span><i className="legend-dot legend-dot--primary" />{t('exercise.primary')}</span><span><i className="legend-dot legend-dot--secondary" />{t('exercise.synergists')}</span><span><i className="legend-dot legend-dot--neutral" />{t('exercise.antagonists')}</span></div>
+              {selectedRecord && (selectedRecord.media_type === 'image' || selectedRecord.media_type === 'video')
+                ? <ExerciseVisual exercise={selectedRecord} />
+                : <>
+                  <Suspense fallback={<div className="atlas3d-status" role="status">{t('atlas.loading')}</div>}>
+                    <Atlas3D selectedExercise={selectedRecord ?? null} selectedMuscleId={selectedCard?.primary[0] ?? null} exerciseCatalog={allExercises} />
+                  </Suspense>
+                  <div className="legend-row">
+                    <span><i className="legend-dot legend-dot--primary" />{t('exercise.primary')}</span>
+                    <span><i className="legend-dot legend-dot--secondary" />{t('exercise.synergists')}</span>
+                    <span><i className="legend-dot legend-dot--antagonist" />{t('exercise.antagonists')}</span>
+                  </div>
+                </>}
             </section>
             <section className="anatomy-copy">
-              <h2>{primaryNames.join(', ') || t('exercise.title')}</h2>
-              <p className="muted"><strong>{t('exercise.primary')}:</strong> {primaryNames.join(', ')}</p>
-              <p className="muted"><strong>{t('exercise.synergists')}:</strong> {synergistNames.join(', ')}</p>
-              <p className="muted"><strong>{t('exercise.antagonists')}:</strong> {antagonistNames.join(', ')}</p>
+              <div className="exercise-muscle-roles">
+                <div className="exercise-muscle-role exercise-muscle-role--target">
+                  <span>{t('exercise.primary')}</span>
+                  <strong>{primaryNames.join(', ') || t('exercise.muscles')}</strong>
+                </div>
+                <div className="exercise-muscle-role exercise-muscle-role--synergist">
+                  <span>{t('exercise.synergists')}</span>
+                  <strong>{synergistNames.join(', ') || t('exercise.noMuscles')}</strong>
+                </div>
+                <div className="exercise-muscle-role exercise-muscle-role--antagonist">
+                  <span>{t('exercise.antagonists')}</span>
+                  <strong>{antagonistNames.join(', ') || t('exercise.noMuscles')}</strong>
+                </div>
+              </div>
               <div className="anatomy-facts">
                 {allMuscleDetails.map((muscle) => <div className="muscle-fact" key={muscle.id}><strong>{muscle.name_ru} · {muscle.name_latin}</strong><p><span>{t('exercise.origin')}:</span> {muscle.origin}</p><p><span>{t('exercise.insertion')}:</span> {muscle.insertion}</p><p><span>{t('exercise.function')}:</span> {muscle.function}</p></div>)}
               </div>
@@ -574,7 +714,7 @@ export function App() {
             </section>
             <div className="button-pair bottom-actions">
               <button className="button button--light" onClick={() => go('agent')}>{t('common.askAgent')}</button>
-              <button className="button button--dark" onClick={() => selectedRecord && addToProgram(selectedRecord)}>{t('common.addToProgram')}</button>
+              {role !== 'client' && <button className="button button--dark" onClick={() => selectedRecord && addToProgram(selectedRecord)}>{t('common.addToProgram')}</button>}
             </div>
             <button className="button button--dark button--wide detail-record" onClick={() => openRecording(selected)}>{t('common.recordSet')}</button>
           </>
@@ -590,27 +730,31 @@ export function App() {
               <button className="button button--dark button--wide" onClick={() => void recordSet()}>{t('recording.record')}</button>
             </section>
             <div className="rest-display"><span>{t('recording.rest')}</span><strong>{minutes}:{seconds}</strong><button className="rest-reset" onClick={() => setRestSeconds(72)}>{t('recording.resetRest')}</button></div>
-            <div className="voice-area">
-              <button className={`voice-button ${speech.listening ? 'is-listening' : ''}`} onClick={() => speech.listening ? speech.stop() : speech.start()} aria-label={t('common.voice')}><Icon name="mic" size={28} /></button>
-              <p>{speech.supported ? (speech.listening ? t('voice.listening') : t('recording.voiceHint')) : t('voice.unsupportedHint')}</p>
-            </div>
             <button className="button button--light button--wide" onClick={() => { toggleExercise(selected!.id); goBack() }}>{t('recording.finish')}</button>
           </>
         )}
 
         {page === 'search' && (
           <>
-            <header className="page-heading"><h1>{t('search.title')}</h1><p className="muted lead">{t('search.catalogCount', { count: catalogue.length })}</p></header>
-            <div className="search-field"><Icon name="search" size={20} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('search.placeholder')} aria-label={t('search.title')} /><button className={`mic-small ${speech.listening ? 'is-listening' : ''}`} aria-label={t('common.voice')} onClick={() => speech.listening ? speech.stop() : speech.start()}><Icon name="mic" /></button></div>
-            {!speech.supported && <p className="muted voice-fallback">{t('voice.unsupportedHint')}</p>}
+            <header className="page-heading"><h1>{t('search.title')}</h1><p className="muted lead">{t('search.catalogCount', { count: allExercises.length })}</p></header>
+            {(role === 'owner' || role === 'user') && (
+              <button className="button button--light button--wide custom-exercise-launch" onClick={() => setCustomExerciseFormOpen(true)}>
+                <Icon name="plus" size={18} /> {t('customExercise.create')}
+              </button>
+            )}
+            <button className="button button--light button--wide atlas-launch" onClick={() => go('atlas')}>
+              <Icon name="users" size={18} /> {t('atlas.title')}
+            </button>
+            <div className="search-field"><Icon name="search" size={20} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('search.placeholder')} aria-label={t('search.title')} /></div>
             <p className="section-label">{t('search.result')}</p>
             {filteredExercises.length === 0 ? <div className="surface empty-state">{t('common.noResults')}</div> : filteredExercises.map((exercise) => {
               const card = buildAgentCard(exercise)
-              const names = getMuscleNames(card.primary)
+              const primary = getMuscleNames(card.primary)
               return <section className="surface search-result" key={exercise.id}>
-                <div className="search-result-top"><MuscleMap compact primary={card.primary} synergists={card.synergists} view={exercise.view as 'front' | 'back'} /><div className="search-result-title"><h2>{exercise.name_ru}</h2><div className="chips"><span>{names[0] ?? t('exercise.muscles')}</span><span>{t('search.strength')}</span></div></div></div>
-                <p className="result-description">{t('exercise.primary')}: {names.join(', ')} · {t('exercise.openCard')}</p>
-                <div className="button-pair"><button className="button button--dark" onClick={() => openExercise({ exerciseId: exercise.id, name: exercise.name_ru })}>{t('common.muscleScheme')}</button><button className="button button--light" onClick={() => addToProgram(exercise)}>{t('common.addToProgram')}</button></div>
+                <div className="search-result-top"><div className="search-result-title"><h2>{exercise.name_ru}</h2><div className="chips"><span>{t('exercise.primary')}: {primary[0] ?? t('exercise.muscles')}</span><span>{t('search.strength')}</span></div></div></div>
+                <ExerciseVisual exercise={exercise} compact />
+                <p className="result-description"><strong>{t('exercise.primary')}:</strong> {primary.join(', ') || t('exercise.noMuscles')}<br /><strong>{t('exercise.synergists')}:</strong> {getMuscleNames(card.synergists).join(', ') || t('exercise.noMuscles')}<br /><strong>{t('exercise.antagonists')}:</strong> {getMuscleNames(card.antagonists).join(', ') || t('exercise.noMuscles')}</p>
+                <div className="button-pair"><button className="button button--dark" onClick={() => openExercise({ exerciseId: exercise.id, name: exercise.name_ru })}>{t('common.muscleScheme')}</button>{role !== 'client' && <button className="button button--light" onClick={() => addToProgram(exercise)}>{t('common.addToProgram')}</button>}</div>
               </section>
             })}
           </>
@@ -620,13 +764,16 @@ export function App() {
           <>
             <header className="page-heading"><h1>{t('agent.title')}</h1><p className="muted lead">{t('agent.subtitle')}</p></header>
             {agentCard && <section className="surface agent-card agent-card-full">
-              <div className="anatomy-view-toggle agent-view-toggle"><button className={agentView === 'front' ? 'is-selected' : ''} onClick={() => setAgentView('front')}>{t('exercise.front')}</button><button className={agentView === 'back' ? 'is-selected' : ''} onClick={() => setAgentView('back')}>{t('exercise.back')}</button></div>
-              <div className="agent-anatomy"><MuscleMap compact primary={agentCard.primary} synergists={agentCard.synergists} antagonists={agentCard.antagonists} view={agentView} /></div>
+              <div className="agent-anatomy">
+                <Suspense fallback={<div className="atlas3d-status" role="status">{t('atlas.loading')}</div>}>
+                  <Atlas3D selectedExercise={agentExercise ?? null} selectedMuscleId={agentCard.primary[0] ?? null} exerciseCatalog={allExercises} />
+                </Suspense>
+              </div>
               <div className="agent-card-heading"><h2>{agentCard.nameRu}</h2><p className="latin-name">{agentCard.nameLatin}</p><p><strong>{t('exercise.primary')}:</strong> {getMuscleNames(agentCard.primary).join(', ')}</p></div>
               <div className="agent-card-copy"><p><strong>{t('exercise.synergists')}:</strong> {getMuscleNames(agentCard.synergists).join(', ')}</p><p><strong>{t('exercise.antagonists')}:</strong> {getMuscleNames(agentCard.antagonists).join(', ')}</p>{getMuscleDetails([...agentCard.primary, ...agentCard.synergists, ...agentCard.antagonists]).map((muscle) => <p key={muscle.id}><strong>{muscle.name_ru}:</strong> {t('exercise.origin')} — {muscle.origin}; {t('exercise.insertion').toLocaleLowerCase('ru')} — {muscle.insertion}; {t('exercise.function').toLocaleLowerCase('ru')} — {muscle.function}</p>)}</div>
             </section>}
             <section className="chat-thread">{chat.map((message) => <div className={`chat-bubble ${message.from === 'user' ? 'chat-bubble--user' : ''}`} key={message.id}>{message.text}</div>)}</section>
-            <form className="agent-compose" onSubmit={(event) => void sendMessage(event)}><input value={chatInput} onChange={(event) => setChatInput(event.target.value)} placeholder={t('agent.placeholder')} aria-label={t('agent.placeholder')} /><button type="submit" className="mic-small" aria-label={t('agent.send')}><Icon name="send" /></button></form>
+            <form className="agent-compose" onSubmit={(event) => void sendMessage(event)}><input value={chatInput} onChange={(event) => setChatInput(event.target.value)} placeholder={t('agent.placeholder')} aria-label={t('agent.placeholder')} /><button type="submit" className="icon-round-button" aria-label={t('agent.send')}><Icon name="send" /></button></form>
             <p className="muted agent-disclaimer">{t('agent.policy')}</p>
           </>
         )}
@@ -648,7 +795,7 @@ export function App() {
               </>
             )}
             <section className="surface invite-card"><span className="muted">{t('trainer.inviteTitle')}</span><strong className="invite-url">{inviteUrl || t('trainer.inviteDescription')}</strong><button className="button button--dark button--wide" onClick={copyInvite}><Icon name="copy" size={18} />{t('trainer.copy')}</button></section>
-            <button className="button button--light button--wide new-program" onClick={() => { setSelectedClientId(clients[0]?.id ?? null); setProgramRows([]); setProgramId(null); go('program') }}>{t('common.newProgram')}</button>
+            <button className="button button--light button--wide new-program" onClick={() => clients[0] ? startNewProgram(clients[0].id) : beginProgramCreation()}>{t('common.newProgram')}</button>
             {trainerConfirm && (
               <div className="modal-overlay" onClick={() => setTrainerConfirm(null)}>
                 <div className="modal" onClick={(e) => e.stopPropagation()}>
@@ -667,48 +814,93 @@ export function App() {
 
         {page === 'program' && (
           <>
-            <PageBack onClick={() => go('trainer')} title={t('program.title')} subtitle={t('program.clientProgramHint')} />
-            <div className="day-tabs"><button className={`day-tab ${programDay === 0 ? 'is-selected' : ''}`} onClick={() => setProgramDay(0)}>{t('program.dayAShort')}</button><button className={`day-tab ${programDay === 1 ? 'is-selected' : ''}`} onClick={() => setProgramDay(1)}>{t('program.dayBShort')}</button><button className={`day-tab ${programDay === 2 ? 'is-selected' : ''}`} onClick={() => setProgramDay(2)}>{t('program.dayCShort')}</button></div>
-            <div className="program-day-title">{t(['program.dayA', 'program.dayB', 'program.dayC'][programDay])}</div>
-            <section className="surface program-table">
-              <div className="program-table-head"><span>{t('program.exercise')}</span><span>{t('program.volume')}</span></div>
-              {programRows.map((item) => <div className="program-table-row" key={item.id}>
-                <strong>{item.name}</strong>
-                <span>{item.sets} × {item.reps} · {item.weight} {t('common.kg')}</span>
-                <div className="program-edit-grid"><label>{t('program.sets')}<input type="number" min={1} max={20} value={item.sets} onChange={(event) => setProgramRows((rows) => rows.map((row) => row.id === item.id ? { ...row, sets: Math.max(1, Number(event.target.value)) } : row))} /></label><label>{t('program.reps')}<input type="number" min={1} max={100} value={item.reps} onChange={(event) => setProgramRows((rows) => rows.map((row) => row.id === item.id ? { ...row, reps: Math.max(1, Number(event.target.value)) } : row))} /></label><label>{t('program.weight')}<input type="number" min={0} max={500} value={item.weight} onChange={(event) => setProgramRows((rows) => rows.map((row) => row.id === item.id ? { ...row, weight: Math.max(0, Number(event.target.value)) } : row))} /></label></div><input className="program-comment" value={item.comment} aria-label={t('program.comment')} onChange={(event) => setProgramRows((rows) => rows.map((row) => row.id === item.id ? { ...row, comment: event.target.value } : row))} />
-                {role === 'client' ? <button className="button button--dark button--wide client-set-button" onClick={() => recordSet(item.weight, item.reps, item.exerciseId)}>{t('common.recordSet')}</button> : <button className="remove-item" onClick={() => setProgramRows((rows) => rows.filter((row) => row.id !== item.id))}>{t('common.remove')}</button>}
-              </div>)}
-              {role !== 'client' && <button className="add-exercise-row" onClick={() => { setQuery(''); setPage('search') }}><Icon name="plus" size={17} /> {t('common.addToProgram')}</button>}
-            </section>
-            {role !== 'client' && <button className="button button--dark button--wide" onClick={saveProgram}>{t('common.save')}</button>}
-            <p className="muted agent-disclaimer">{t('program.liveNotice')}</p>
+            <PageBack onClick={() => role === 'client' ? go('today') : go('trainer')} title={t('program.title')} subtitle={t('program.clientProgramHint')} />
+            {programLoading ? (
+              <div className="surface empty-state" role="status">{t('program.loading')}</div>
+            ) : programLoadError ? (
+              <section className="surface empty-state program-empty">
+                <p>{t('program.loadError')}</p>
+                <button className="button button--light" onClick={() => loadProgramForClient(role === 'client' ? null : selectedClientId)}>{t('program.retryLoad')}</button>
+              </section>
+            ) : !programId && !programEditing ? (
+              <section className="surface empty-state program-empty">
+                <h2>{role === 'client' ? t('common.noProgram') : t('program.noProgramTitle')}</h2>
+                <p>{role === 'client' ? t('program.clientNoProgramHint') : t('program.noProgramHint')}</p>
+                {role !== 'client' && <button className="button button--dark" onClick={beginProgramCreation}>{t('program.startCreating')}</button>}
+              </section>
+            ) : (
+              <>
+                <ProgramDayTabs
+                  days={programDays.map((dayIndex) => ({ dayIndex, title: getProgramDayTitle(dayIndex) }))}
+                  activeDayIndex={programDay}
+                  onSelect={setProgramDay}
+                  onAdd={addProgramDay}
+                  onRemove={removeProgramDay}
+                  canManage={role !== 'client'}
+                />
+                <div className="program-day-title">{getProgramDayTitle(programDay)}</div>
+                <section className="surface program-table">
+                  <div className="program-table-head"><span>{t('program.exercise')}</span><span>{t('program.volume')}</span></div>
+                  {programRows.map((item) => <div className="program-table-row" key={item.id}>
+                    <strong>{item.name}</strong>
+                    <span>{item.sets} × {item.reps} · {item.weight} {t('common.kg')}</span>
+                    {role === 'client' ? (
+                      <p className="program-comment program-comment--readonly">{item.comment || t('program.readOnly')}</p>
+                    ) : (
+                      <>
+                        <div className="program-edit-grid"><label>{t('program.sets')}<input type="number" min={1} max={20} value={item.sets} onChange={(event) => setProgramRows((rows) => rows.map((row) => row.id === item.id ? { ...row, sets: Math.max(1, Number(event.target.value)) } : row))} /></label><label>{t('program.reps')}<input type="number" min={1} max={100} value={item.reps} onChange={(event) => setProgramRows((rows) => rows.map((row) => row.id === item.id ? { ...row, reps: Math.max(1, Number(event.target.value)) } : row))} /></label><label>{t('program.weight')}<input type="number" min={0} max={500} value={item.weight} onChange={(event) => setProgramRows((rows) => rows.map((row) => row.id === item.id ? { ...row, weight: Math.max(0, Number(event.target.value)) } : row))} /></label></div>
+                        <input className="program-comment" value={item.comment} aria-label={t('program.comment')} onChange={(event) => setProgramRows((rows) => rows.map((row) => row.id === item.id ? { ...row, comment: event.target.value } : row))} />
+                      </>
+                    )}
+                    {role === 'client' ? <button className="button button--dark button--wide client-set-button" onClick={() => recordSet(item.weight, item.reps, item.exerciseId)}>{t('common.recordSet')}</button> : <button className="remove-item" onClick={() => setProgramRows((rows) => rows.filter((row) => row.id !== item.id))}>{t('common.remove')}</button>}
+                  </div>)}
+                  {role !== 'client' && <button className="add-exercise-row" onClick={() => { setProgramEditing(true); setQuery(''); setPage('search') }}><Icon name="plus" size={17} /> {t('common.addToProgram')}</button>}
+                </section>
+                {role !== 'client' && <button className="button button--dark button--wide" onClick={saveProgram}>{t('common.save')}</button>}
+                <p className="muted agent-disclaimer">{t('program.liveNotice')}</p>
+              </>
+            )}
           </>
         )}
 
         {page === 'history' && (
           <>
             <header className="page-heading"><h1>{t('history.title')}</h1><p className="muted lead">{t('history.lastMonth')}</p></header>
-            <label className="history-exercise-select">{t('history.selectExercise')}<select value={historyExerciseId} onChange={(event) => setHistoryExerciseId(event.target.value)}>{catalogue.map((item) => <option key={item.id} value={item.id}>{item.name_ru}</option>)}</select></label>
+            <label className="history-exercise-select">{t('history.selectExercise')}<select value={historyExerciseId} onChange={(event) => setHistoryExerciseId(event.target.value)}>{allExercises.map((item) => <option key={item.id} value={item.id}>{item.name_ru}</option>)}</select></label>
+            <label className="history-period-select">{t('history.period')}<select value={historyPeriodDays} onChange={(event) => setHistoryPeriodDays(Number(event.target.value))}>
+              <option value={7}>{t('history.sevenDays')}</option>
+              <option value={28}>{t('history.twentyEightDays')}</option>
+              <option value={90}>{t('history.ninetyDays')}</option>
+            </select></label>
             <div className="stats-grid">
-              <section className="surface stat-card"><span>{t('history.records')}</span><strong>{visibleHistoryLogs.length ? Math.max(...visibleHistoryLogs.map((row) => row.weight_kg)).toFixed(1) : '—'} <small>{t('common.kg')}</small></strong><em>{t('history.best')}</em></section>
-              <section className="surface stat-card"><span>{t('history.volume')}</span><strong>{(visibleHistoryLogs.reduce((sum, row) => sum + row.weight_kg * row.reps, 0) / 1000).toFixed(1)} <small>{t('history.tons')}</small></strong><em>{visibleHistoryLogs.length} {t('history.sets')}</em></section>
+              <section className="surface stat-card"><span>{t('history.best')}</span><strong>{visibleHistoryLogs.length ? Math.max(...visibleHistoryLogs.map((row) => row.weight_kg)).toFixed(1) : '—'} <small>{t('common.kg')}</small></strong><em>{t('history.records')}</em></section>
+              <section className="surface stat-card"><span>{t('history.volume')}</span><strong>{visibleHistoryLogs.length ? (visibleHistoryLogs.reduce((sum, row) => sum + row.weight_kg * row.reps, 0) / 1000).toFixed(1) : '—'} <small>{t('history.tons')}</small></strong><em>{visibleHistoryLogs.length} {t('history.sets')}</em></section>
+              <section className="surface stat-card"><span>{t('history.weeklyVolume')}</span><strong>{historyWeekLogs.length ? historyWeeklyVolume.toFixed(1) : '—'} <small>{t('history.tons')}</small></strong><em>{historyWeekLogs.length} {t('history.sets')}</em></section>
+              <section className="surface stat-card"><span>{t('history.weightChange')}</span><strong>{historyWeightChange === null ? '—' : `${historyWeightChange > 0 ? '+' : ''}${historyWeightChange.toFixed(1)}`} <small>{historyWeightChange === null ? '' : t('common.kg')}</small></strong><em>{historyWeightChange === null ? t('history.noWeightChange') : t('history.chartHint')}</em></section>
             </div>
-            <section className="surface chart-card"><div className="chart-title"><div><h2>{t('history.exerciseLoad')}</h2><p className="muted">{t('history.chartHint')}</p></div><span className="chart-period">{t('history.fourWeeks')}</span></div><HistoryChart logs={visibleHistoryLogs} /><div className="chart-labels"><span>{t('history.week1')}</span><span>{t('history.week2')}</span><span>{t('history.week3')}</span><span>{t('history.week4')}</span></div></section>
-            <section className="surface weekly-progress">
-              <h3>{t('history.weeklyProgress')}</h3>
-              <div className="weekly-grid">
-                {weeklyProgress.map((week, index) => (
-                  <section className="surface week-card" key={index}>
-                    <p className="week-label">{week.week}</p>
-                    <div className="week-stats">
-                      <span>{week.volume} {t('history.tons')}</span>
-                      <span>{week.sets} {t('history.sets')}</span>
-                      <span>{week.exercises} {t('history.exercises')}</span>
-                    </div>
-                  </section>
-                ))}
-              </div>
+            <section className="surface chart-card">
+              <div className="chart-title"><div><h2>{t('history.exerciseLoad')}</h2><p className="muted">{t('history.chartHint')}</p></div><span className="chart-period">{t(historyPeriodDays === 7 ? 'history.sevenDays' : historyPeriodDays === 28 ? 'history.twentyEightDays' : 'history.ninetyDays')}</span></div>
+              {visibleHistoryLogs.length
+                ? <HistoryChart logs={visibleHistoryLogs} />
+                : <div className="chart-empty empty-state"><strong>{t('history.noData')}</strong><p>{t('history.noDataHint')}</p><button className="button button--light" onClick={() => go('today')}>{t('common.goToStart')}</button></div>}
             </section>
+            {weeklyProgress.some((week) => week.sets > 0) && (
+              <section className="surface weekly-progress">
+                <h3>{t('history.weeklyProgress')}</h3>
+                <div className="weekly-grid">
+                  {weeklyProgress.map((week, index) => (
+                    <section className="surface week-card" key={index}>
+                      <p className="week-label">{week.week}</p>
+                      <div className="week-stats">
+                        <span>{week.volume} {t('history.tons')}</span>
+                        <span>{week.sets} {t('history.sets')}</span>
+                        <span>{week.exercises} {t('history.exercises')}</span>
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              </section>
+            )}
             <section className="surface history-row"><div><strong>{t('history.sessions')}</strong><span>{t('history.recordedSets')}: {visibleHistoryLogs.length}</span></div><strong>{new Set(visibleHistoryLogs.map((row) => row.performed_at.slice(0, 10))).size}</strong></section>
           </>
         )}
@@ -718,15 +910,35 @@ export function App() {
             <PageBack onClick={goBack} title={t('install.title')} />
             <section className="surface install-card"><div className="install-icon"><Icon name="plus" size={30} /></div><h2>{t('install.iphoneTitle')}</h2><ol><li>{t('install.iphone1')}</li><li>{t('install.iphone2')}</li><li>{t('install.iphone3')}</li></ol><p className="muted">{t('install.iphoneNote')}</p></section>
             <section className="surface install-card"><h2>{t('install.androidTitle')}</h2><p>{t('install.androidText')}</p></section>
-            <section className="surface install-card"><h2>{t('install.aboutTitle')}</h2><p>{t('install.aboutText')}</p><p className="muted">{attribution.external_assets_used ? t('install.externalAttribution') : t('install.attribution')}</p>{attribution.assets.map((asset) => <p className="attribution-entry" key={asset.file}><strong>{asset.file}</strong><br />{t('install.author')}: {asset.author}<br />{t('install.license')}: {asset.license}{'source' in asset && asset.source ? <><br />{t('install.source')}: {asset.source}</> : null}</p>)}</section>
+            <section className="surface install-card">
+              <h2>{t('install.aboutTitle')}</h2>
+              <p>{t('install.aboutText')}</p>
+              <p className="muted">{attribution.external_assets_used ? t('install.externalAttribution') : t('install.attribution')}</p>
+              <details className="attribution-disclosure">
+                <summary>{t('install.attributionDetails')}</summary>
+                {attribution.assets.map((asset) => (
+                  <p className="attribution-entry" key={asset.file}>
+                    <strong>{asset.file}</strong><br />
+                    {t('install.author')}: {asset.author}<br />
+                    {t('install.license')}: {'licenseUrl' in asset && asset.licenseUrl
+                      ? <a href={asset.licenseUrl} target="_blank" rel="noreferrer">{asset.license}</a>
+                      : asset.license}
+                    {'source' in asset && asset.source ? <><br />{t('install.source')}: {asset.source}</> : null}
+                    {'changes' in asset && asset.changes ? <><br />{t('install.changes')}: {asset.changes}</> : null}
+                  </p>
+                ))}
+              </details>
+            </section>
             <button className="button button--light button--wide" onClick={() => { syncOutbox().then((result) => { setPending(result.pending); notify(t('common.syncComplete')) }) }}>{t('common.syncNow')}</button>
           </>
         )}
 
         {page === 'atlas' && (
           <>
-            <PageBack onClick={goBack} title={t('atlas.title')} />
-            <Atlas3D selectedExercise={selectedRecord ?? undefined} onMuscleSelect={() => {}} />
+            <PageBack onClick={() => go('search')} title={t('atlas.title')} />
+            <Suspense fallback={<div className="surface empty-state">{t('atlas.loading')}</div>}>
+              <Atlas3D exerciseCatalog={allExercises} />
+            </Suspense>
             <AtlasAttribution />
           </>
         )}
@@ -734,35 +946,90 @@ export function App() {
 
       {page !== 'recording' && <nav className="bottom-nav" aria-label={t('nav.aria')}>
         <NavButton active={page === 'today' || page === 'detail'} icon="home" label={t('nav.today')} onClick={() => go('today')} />
-        <NavButton active={page === 'search'} icon="search" label={t('nav.search')} onClick={() => go('search')} />
+        <NavButton active={page === 'search' || page === 'atlas'} icon="search" label={t('nav.search')} onClick={() => go('search')} />
         <NavButton active={page === 'agent'} icon="message" label={t('nav.agent')} onClick={() => go('agent')} />
-        <NavButton active={page === 'trainer' || page === 'program'} icon="users" label={t(role === 'client' ? 'nav.coach' : 'nav.trainer')} onClick={() => go(role === 'client' ? 'program' : 'trainer')} />
+        <NavButton active={page === 'trainer' || page === 'program'} icon="users" label={t('nav.coach')} onClick={openProgramTab} />
         <NavButton active={page === 'history'} icon="chart" label={t('nav.history')} onClick={() => go('history')} />
-        <NavButton active={page === 'atlas'} icon="users" label={t('nav.atlas')} onClick={() => go('atlas')} />
       </nav>}
+      {customExerciseFormOpen && (
+        <CustomExerciseForm
+          onClose={() => setCustomExerciseFormOpen(false)}
+          onCreated={(exercise) => {
+            setCustomExercises((current) => [...current, exercise])
+            notify(t('customExercise.created'))
+          }}
+        />
+      )}
       {toast && <div className="toast" role="status">{toast}</div>}
     </div>
   )
 }
 
-function HistoryChart({ logs }: { logs: Array<{ exercise_id: string; weight_kg: number; reps: number; performed_at: string }> }) {
-  const points = useMemo(() => {
-    const values = logs.slice(-12).map((item) => item.weight_kg)
-    if (values.length < 2) return 'M10 127 C45 120 55 115 83 108 S125 104 150 86 S205 82 230 65 S275 55 310 27'
-    const min = Math.min(...values) - 3
-    const max = Math.max(...values) + 3
-    return values.map((value, index) => {
-      const x = 10 + (300 * index) / (values.length - 1)
-      const y = 145 - ((value - min) / Math.max(1, max - min)) * 115
-      return `${index === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`
-    }).join(' ')
-  }, [logs])
-  return <svg className="progress-chart" viewBox="0 0 320 170" role="img" aria-label={t('history.exerciseLoad')}>
-    <path d="M8 142H312M8 101H312M8 60H312M8 19H312" stroke="#e6e7e8" strokeWidth="1" />
-    <path d={points} fill="none" stroke="#292b2e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-    <path d={`${points} L310 150 L10 150Z`} fill="url(#chart-fill)" />
-    <defs><linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#8d9298" stopOpacity=".22"/><stop offset="1" stopColor="#8d9298" stopOpacity="0"/></linearGradient></defs>
-  </svg>
+function HistoryChart({ logs }: { logs: HistoryLog[] }) {
+  const series = useMemo(() => buildHistoryPoints(logs), [logs])
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null)
+  useEffect(() => setSelectedIndex(null), [logs])
+
+  if (!series.points.length || series.scaleMin === null || series.scaleMax === null) return null
+
+  const selectedPoint = series.points[selectedIndex ?? series.points.length - 1]
+  const linePath = series.points.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' ')
+  const areaPath = series.points.length > 1
+    ? `${linePath} L${series.points[series.points.length - 1].x.toFixed(1)} 146 L${series.points[0].x.toFixed(1)} 146 Z`
+    : null
+  const axisValues = [series.scaleMax, (series.scaleMax + series.scaleMin) / 2, series.scaleMin]
+  const dateLabel = (value: string) => new Date(value).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
+  const formatWeight = (value: number) => value.toLocaleString('ru-RU', { maximumFractionDigits: 1 })
+
+  return (
+    <div className="history-chart-wrap">
+      <svg className="progress-chart" viewBox="0 0 320 178" aria-label={t('history.exerciseLoad')} role="group">
+        {axisValues.map((value, index) => {
+          const y = [34, 86, 138][index]
+          return <g key={index}>
+            <line x1="32" x2="310" y1={y} y2={y} stroke="var(--steel-border)" strokeWidth="1" />
+            <text x="1" y={y + 3} fill="var(--steel-ink)" fontSize="8">{formatWeight(value)}</text>
+          </g>
+        })}
+        {areaPath && <path d={areaPath} fill="url(#chart-fill)" />}
+        {series.points.length > 1 && <path d={linePath} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+        {series.points.map((point, index) => (
+          <circle
+            key={`${point.performed_at}-${index}`}
+            cx={point.x}
+            cy={point.y}
+            r={index === (selectedIndex ?? series.points.length - 1) ? 5 : 3.5}
+            fill={index === (selectedIndex ?? series.points.length - 1) ? 'var(--accent)' : 'var(--steel-soft)'}
+            stroke="var(--accent)"
+            strokeWidth="1.5"
+            role="button"
+            aria-label={`${dateLabel(point.performed_at)}: ${formatWeight(point.weight_kg)} ${t('common.kg')}`}
+            tabIndex={0}
+            onClick={() => setSelectedIndex(index)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault()
+                setSelectedIndex(index)
+              }
+            }}
+          />
+        ))}
+        {series.points.length === 1 ? (
+          <text x="160" y="169" fill="var(--steel-ink)" fontSize="9" textAnchor="middle">{dateLabel(series.points[0].performed_at)}</text>
+        ) : (
+          <>
+            <text x="36" y="169" fill="var(--steel-ink)" fontSize="9">{dateLabel(series.points[0].performed_at)}</text>
+            <text x="304" y="169" fill="var(--steel-ink)" fontSize="9" textAnchor="end">{dateLabel(series.points[series.points.length - 1].performed_at)}</text>
+          </>
+        )}
+        <defs><linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--accent)" stopOpacity=".2" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></linearGradient></defs>
+      </svg>
+      <div className="chart-point-detail" aria-live="polite">
+        <span>{dateLabel(selectedPoint.performed_at)}</span>
+        <strong>{formatWeight(selectedPoint.weight_kg)} {t('common.kg')}</strong>
+      </div>
+    </div>
+  )
 }
 
 function PageBack({ onClick, title, subtitle }: { onClick: () => void; title: string; subtitle?: string }) {

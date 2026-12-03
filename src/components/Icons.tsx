@@ -1,6 +1,6 @@
 import type { ReactNode, SVGProps } from 'react'
 
-type IconName = 'home' | 'search' | 'message' | 'users' | 'chart' | 'back' | 'mic' | 'plus' | 'minus' | 'check' | 'arrow' | 'copy' | 'send' | 'play' | 'clock' | 'dumbbell' | 'close' | 'chevron' | 'atlas';
+type IconName = 'home' | 'search' | 'message' | 'users' | 'chart' | 'back' | 'plus' | 'minus' | 'check' | 'arrow' | 'copy' | 'send' | 'play' | 'clock' | 'dumbbell' | 'close' | 'chevron' | 'atlas';
 
 const paths: Record<IconName, ReactNode> = {
   home: <><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></>,
@@ -9,7 +9,6 @@ const paths: Record<IconName, ReactNode> = {
   users: <><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.4-3.1 2.8-5 6.5-5s6.1 1.9 6.5 5M16 5a3.5 3.5 0 0 1 0 6.8M17 15c2.5.4 4 2 4.5 4"/></>,
   chart: <><path d="M3 3v18h18"/><path d="m7 14 4-4 3 2 6-7"/></>,
   back: <><path d="m15 18-6-6 6-6"/></>,
-  mic: <><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></>,
   plus: <><path d="M12 5v14M5 12h14"/></>,
   minus: <path d="M5 12h14"/>,
   check: <path d="m5 12 4.3 4.3L19 6.8"/>,

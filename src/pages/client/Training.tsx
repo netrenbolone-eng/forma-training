@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../../components/Icons'
 import { PageBack } from '../../components/PageBack'
 import { MuscleMap } from '../../components/MuscleMap'
 import { t } from '../../i18n'
+import { ExerciseVisual } from '../../components/ExerciseVisual'
 import { supabase, supabaseConfigured } from '../../lib/supabase'
+import { metaGet, metaRemove, metaSet } from '../../lib/idb'
 import {
   enqueueSet,
   startWorkoutSession,
@@ -12,7 +14,10 @@ import {
   syncOutbox,
 } from '../../lib/offlineQueue'
 import catalogue from '../../data/exercises.json'
-import { buildAgentCard, getMuscleNames } from '../../lib/agent'
+import { buildAgentCard, getMuscleNames, type ExerciseRecord } from '../../lib/agent'
+import { loadCustomExercises } from '../../lib/customExercises'
+
+const Atlas3D = lazy(() => import('../../components/Atlas3D').then((module) => ({ default: module.Atlas3D })))
 
 type ExerciseItem = {
   id: string
@@ -26,9 +31,14 @@ type ExerciseItem = {
   view?: string
   programId?: string
   programType?: 'own' | 'coach'
+  programVersionId?: string
+  restSeconds?: number
   coachName?: string
 }
-type SetEntry = { setNumber: number; weight: number; reps: number; completed: boolean; rpe?: number; rir?: number; comment: string; eventId?: string }
+type SetEntry = { exerciseId: string; setNumber: number; weight: number; reps: number; completed: boolean; rpe?: number; rir?: number; comment: string; eventId?: string }
+type PlayerState = { exercise: ExerciseItem; sets: SetEntry[]; restSeconds: number; startedAt: string | null }
+type WorkoutDraft = { startedAt: string; exerciseIds: string[]; sets: SetEntry[] }
+type ActiveWorkout = { player: PlayerState | null; draft: WorkoutDraft }
 
 type PageProps = { go: (page: string) => void; pending?: number }
 
@@ -38,9 +48,13 @@ export function TrainingPage({ go }: PageProps) {
   const [history, setHistory] = useState<Array<{ id: string; date: string; duration: number; sets: number; volume: number; programType: string }>>([])
   const [tab, setTab] = useState<'my' | 'coach' | 'history'>('my')
   const [view, setView] = useState<'list' | 'player' | 'summary'>('list')
-  const [player, setPlayer] = useState<{ exercise: ExerciseItem; sets: SetEntry[]; restSeconds: number; startedAt: string | null } | null>(null)
+  const [player, setPlayer] = useState<PlayerState | null>(null)
+  const [draft, setDraft] = useState<WorkoutDraft | null>(null)
   const [summary, setSummary] = useState<{ duration: number; exercises: number; sets: number; volume: number } | null>(null)
-  const restTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const [workoutRestored, setWorkoutRestored] = useState(false)
+  const [storageError, setStorageError] = useState(false)
+  const [customExercises, setCustomExercises] = useState<ExerciseRecord[]>([])
+  const [customExerciseLoadError, setCustomExerciseLoadError] = useState(false)
 
   const loadData = useCallback(async () => {
     if (!supabaseConfigured || !supabase) return
@@ -66,6 +80,7 @@ export function TrainingPage({ go }: PageProps) {
               sets: it.sets ?? 3,
               reps: it.reps ?? 10,
               weight: Number(it.target_weight_kg ?? 0),
+              restSeconds: it.rest_seconds ?? 90,
               completed: false,
               sort_order: it.sort_order ?? 0,
               view: (it.exercise as any)?.view ?? 'front',
@@ -79,7 +94,7 @@ export function TrainingPage({ go }: PageProps) {
 
       const { data: assigned } = await supabase
         .from('client_program_assignments')
-        .select('id, program_id, program_version_id, trainer_link_id, active, programs(id, title, program_type, program_days(day_index, title, program_items(exercise_id, sets, reps, target_weight_kg, reps_from, reps_to, rest_seconds, tempo, rpe, rir, video_url, instruction, sort_order, exercise:exercises(name_ru, name_latin, view))))')
+        .select('id, program_id, program_version_id, trainer_link_id, active, programs(id, title, program_type, program_days(day_index, title, program_items(exercise_id, sets, reps, target_weight_kg, reps_from, reps_to, rest_seconds, tempo, rpe, rir, video_url, instruction, sort_order, exercise:exercises(name_ru, name_latin, view))), program_versions(id, title, program_version_days(day_index, title, program_version_items(id, exercise_id, sets, reps_from, reps_to, target_weight_kg, rest_seconds, tempo, rpe, rir, video_url, instruction, sort_order, exercise:exercises(name_ru, name_latin, view))))')
         .eq('client_link_id', linkId)
         .eq('active', true)
 
@@ -89,20 +104,24 @@ export function TrainingPage({ go }: PageProps) {
         if (!p) continue
         const { data: prof } = await supabase.from('profiles').select('full_name').eq('id', a.trainer_link_id).maybeSingle()
         const items: ExerciseItem[] = []
-        for (const d of p.program_days ?? []) {
-          for (const it of d.program_items ?? []) {
+        const version = Array.isArray(a.program_versions) ? a.program_versions[0] : a.program_versions
+        const programDays = version?.program_version_days ?? p.program_days ?? []
+        for (const d of programDays) {
+          for (const it of d.program_version_items ?? d.program_items ?? []) {
             items.push({
               id: String(it.id ?? crypto.randomUUID()),
               exerciseId: it.exercise_id,
               name: (it.exercise as any)?.name_ru ?? it.exercise_id,
               sets: it.sets ?? 3,
-              reps: it.reps ?? 10,
+              reps: it.reps ?? it.reps_to ?? it.reps_from ?? 10,
               weight: Number(it.target_weight_kg ?? 0),
+              restSeconds: it.rest_seconds ?? 90,
               completed: false,
               sort_order: it.sort_order ?? 0,
               view: (it.exercise as any)?.view ?? 'front',
               programId: p.id,
               programType: 'coach',
+              programVersionId: a.program_version_id ?? undefined,
               coachName: prof?.full_name ?? 'Тренер',
             })
           }
@@ -128,45 +147,113 @@ export function TrainingPage({ go }: PageProps) {
   useEffect(() => { void loadData() }, [loadData])
 
   useEffect(() => {
-    if (!player) { restTimerRef.current && clearInterval(restTimerRef.current); restTimerRef.current = null; return }
-    if (player.restSeconds > 0) {
-      restTimerRef.current = setInterval(() => setPlayer((p) => p ? { ...p, restSeconds: Math.max(0, p.restSeconds - 1) } : null), 1000)
-    } else {
-      restTimerRef.current && clearInterval(restTimerRef.current)
-    }
-    return () => { restTimerRef.current && clearInterval(restTimerRef.current) }
-  }, [player])
+    let cancelled = false
+    void loadCustomExercises()
+      .then((items) => { if (!cancelled) setCustomExercises(items) })
+      .catch((error: unknown) => {
+        console.error('Unable to load custom exercise media for training.', error)
+        if (!cancelled) setCustomExerciseLoadError(true)
+      })
+    return () => { cancelled = true }
+  }, [])
 
-  const activeList = tab === 'my' ? myPrograms : tab === 'coach' ? coachPrograms.flatMap((c) => c.program) : []
+  useEffect(() => {
+    let cancelled = false
+    void metaGet<ActiveWorkout>('active-workout')
+      .then((saved) => {
+        if (cancelled || !saved) return
+        setPlayer(saved.player)
+        setDraft(saved.draft)
+        if (saved.player) setView('player')
+      })
+      .catch(() => { if (!cancelled) setStorageError(true) })
+      .finally(() => { if (!cancelled) setWorkoutRestored(true) })
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
+    if (!workoutRestored) return
+    if (draft) {
+      void metaSet('active-workout', { player, draft }).catch(() => setStorageError(true))
+    } else {
+      void metaRemove('active-workout').catch(() => setStorageError(true))
+    }
+  }, [player, draft, workoutRestored])
+
+  const exerciseRecords: ExerciseRecord[] = [...catalogue, ...customExercises]
+  const exerciseById = new Map(exerciseRecords.map((exercise) => [exercise.id, exercise] as const))
+  const activeList = (tab === 'my' ? myPrograms : tab === 'coach' ? coachPrograms.flatMap((c) => c.program) : [])
+    .map((item) => {
+      const record = exerciseById.get(item.exerciseId)
+      return record ? {
+        ...item,
+        view: record.view,
+        mediaType: record.media_type ?? undefined,
+        mediaUrl: record.media_url ?? undefined,
+        videoUrl: record.video_url ?? undefined,
+      } : item
+    })
 
   const openPlayer = (exercise: ExerciseItem) => {
-    setPlayer({ exercise, sets: [], restSeconds: 0, startedAt: null })
+    const startedAt = draft?.startedAt ?? new Date().toISOString()
+    setDraft((current) => current ?? { startedAt, exerciseIds: [], sets: [] })
+    setPlayer({ exercise, sets: [], restSeconds: 0, startedAt })
     setView('player')
   }
 
-  const recordSet = async (weight: number, reps: number) => {
+  const recordSet = async (weight: number, reps: number, rpe?: number, rir?: number, comment?: string) => {
     if (!player) return
-    const entry: SetEntry = { setNumber: player.sets.length + 1, weight, reps, completed: true, comment: '' }
-    setPlayer((p) => p ? { ...p, sets: [...p.sets, entry], restSeconds: 72 } : null)
-    if (!supabase) return
-    try {
-      const { data: session } = await supabase.auth.getSession()
-      if (!session.session) await supabase.auth.signInAnonymously()
-      let sessionId: string | undefined
-      const active = await getActiveWorkoutSession()
-      if (active) sessionId = active
-      else { const created = await startWorkoutSession(player.exercise.programId ?? undefined); sessionId = created }
-      if (sessionId) {
-        await enqueueSet({ exerciseId: player.exercise.exerciseId, weight, reps, workoutSessionId: sessionId, source: 'manual' })
-        await syncOutbox()
+    let sessionId: string | undefined
+    if (supabase) {
+      try {
+        const { data: session } = await supabase.auth.getSession()
+        if (!session.session) await supabase.auth.signInAnonymously()
+        const active = await getActiveWorkoutSession()
+        if (active) sessionId = active
+        else sessionId = await startWorkoutSession(player.exercise.programId, {
+          programType: player.exercise.programType,
+          programVersionId: player.exercise.programVersionId,
+        })
+      } catch {
+        sessionId = undefined
       }
-    } catch {
-      // kept locally; synced when back online
     }
+    const eventId = await enqueueSet({
+      exerciseId: player.exercise.exerciseId,
+      weight,
+      reps,
+      rpe,
+      rir,
+      note: comment,
+      workoutSessionId: sessionId,
+      programVersionId: player.exercise.programVersionId,
+      plannedWeightKg: player.exercise.weight,
+      plannedReps: player.exercise.reps,
+      plannedSets: player.exercise.sets,
+      source: 'manual',
+    })
+    const entry: SetEntry = { exerciseId: player.exercise.exerciseId, setNumber: player.sets.length + 1, weight, reps, rpe, rir, comment: comment ?? '', eventId, completed: true }
+    setPlayer((p) => p ? { ...p, sets: [...p.sets, entry], restSeconds: p.exercise.restSeconds ?? 90 } : null)
+    setDraft((current) => {
+      const currentDraft = current ?? { startedAt: player.startedAt ?? new Date().toISOString(), exerciseIds: [], sets: [] }
+      return {
+        ...currentDraft,
+        exerciseIds: currentDraft.exerciseIds.includes(player.exercise.exerciseId)
+          ? currentDraft.exerciseIds
+          : [...currentDraft.exerciseIds, player.exercise.exerciseId],
+        sets: [...currentDraft.sets, entry],
+      }
+    })
+    if (supabase) await syncOutbox()
   }
 
   const finishExercise = () => {
     if (!player) return
+    if (player.sets.length) {
+      setDraft((current) => current && !current.exerciseIds.includes(player.exercise.exerciseId)
+        ? { ...current, exerciseIds: [...current.exerciseIds, player.exercise.exerciseId] }
+        : current)
+    }
     setView('list')
     setPlayer(null)
   }
@@ -179,10 +266,14 @@ export function TrainingPage({ go }: PageProps) {
         if (active) await finishWorkoutSession(active)
       } catch { /* best effort */ }
     }
-    const duration = player.startedAt ? Math.floor((Date.now() - new Date(player.startedAt).getTime()) / 60000) : 0
-    const sets = player.sets.length
-    const volume = player.sets.reduce((s, e) => s + e.weight * e.reps, 0) / 1000
-    setSummary({ duration, exercises: 1, sets, volume })
+    const startedAt = draft?.startedAt ?? player.startedAt
+    const workoutSets = draft?.sets ?? player.sets
+    const exerciseIds = new Set(draft?.exerciseIds ?? [])
+    if (player.sets.length) exerciseIds.add(player.exercise.exerciseId)
+    const duration = startedAt ? Math.floor((Date.now() - new Date(startedAt).getTime()) / 60000) : 0
+    const volume = workoutSets.reduce((total, entry) => total + entry.weight * entry.reps, 0) / 1000
+    setSummary({ duration, exercises: exerciseIds.size, sets: workoutSets.length, volume })
+    setDraft(null)
     setView('summary')
     setPlayer(null)
     void loadData()
@@ -194,6 +285,8 @@ export function TrainingPage({ go }: PageProps) {
     <div className="surface training-page">
       <PageBack onClick={() => go('today')} title={t('training.title')} />
       <h1>{t('training.title')}</h1>
+      {storageError && <p className="error-text" role="alert">{t('recording.localSaveError')}</p>}
+      {customExerciseLoadError && <p className="error-text" role="alert">{t('customExercise.loadError')}</p>}
       <div className="tab-bar">
         {(['my', 'coach', 'history'] as const).map((tkey) => (
           <button key={tkey} className={`tab-button ${tab === tkey ? 'is-active' : ''}`} onClick={() => setTab(tkey)}>{tabLabels[tkey]}</button>
@@ -228,7 +321,7 @@ export function TrainingPage({ go }: PageProps) {
             </div>
           )}
           {activeList.map((exercise, index) => {
-            const exCard = catalogue.find((c) => c.id === exercise.exerciseId)
+            const exCard = exerciseById.get(exercise.exerciseId)
             return (
               <div className="exercise-row" key={exercise.id}>
                 <div className="exercise-info">
@@ -239,7 +332,9 @@ export function TrainingPage({ go }: PageProps) {
                     {exercise.programType === 'coach' && exercise.coachName && <span className="coach-tag">{t('training.coachLabel', { name: exercise.coachName })}</span>}
                   </div>
                 </div>
-                {exCard && <MuscleMap compact primary={buildAgentCard(exCard).primary} synergists={buildAgentCard(exCard).synergists} view={exercise.view as 'front' | 'back'} />}
+                {exCard && (exCard.media_type === 'image' || exCard.media_type === 'video')
+                  ? <ExerciseVisual exercise={exCard} compact />
+                  : exCard && <MuscleMap compact primary={buildAgentCard(exCard).primary} synergists={buildAgentCard(exCard).synergists} view={exercise.view as 'front' | 'back'} />}
                 <button className="button button--dark" onClick={() => openPlayer(exercise)}>{t('training.record')}</button>
                 <button className="button button--light" onClick={() => { sessionStorage.setItem('forma_ai_context', JSON.stringify({ exercise: { id: exercise.exerciseId, name: exercise.name, sets: exercise.sets, reps: exercise.reps, weight: exercise.weight } })); go('ai') }}>{t('ai.askAbout', { target: exercise.name })}</button>
               </div>
@@ -249,7 +344,7 @@ export function TrainingPage({ go }: PageProps) {
       )}
 
       {view === 'player' && player && (
-        <WorkoutPlayer player={player} setPlayer={setPlayer} onRecord={recordSet} onFinish={finishExercise} onFinishWorkout={finishWorkout} onRestReset={() => setPlayer((p) => p ? { ...p, restSeconds: 0 } : null)} />
+        <WorkoutPlayer player={player} exerciseRecord={exerciseById.get(player.exercise.exerciseId) ?? null} setPlayer={setPlayer} onRecord={recordSet} onFinish={finishExercise} onFinishWorkout={finishWorkout} onRestReset={() => setPlayer((p) => p ? { ...p, restSeconds: 0 } : null)} />
       )}
       {view === 'summary' && summary && (
         <div className="surface summary-card">
@@ -270,16 +365,17 @@ export function TrainingPage({ go }: PageProps) {
 }
 
 type WorkoutPlayerProps = {
-  player: { exercise: ExerciseItem; sets: SetEntry[]; restSeconds: number; startedAt: string | null }
-  setPlayer: React.Dispatch<React.SetStateAction<{ exercise: ExerciseItem; sets: SetEntry[]; restSeconds: number; startedAt: string | null } | null>>
-  onRecord: (weight: number, reps: number) => void
+  player: PlayerState
+  exerciseRecord: ExerciseRecord | null
+  setPlayer: React.Dispatch<React.SetStateAction<PlayerState | null>>
+  onRecord: (weight: number, reps: number, rpe?: number, rir?: number, comment?: string) => Promise<void>
   onFinish: () => void
   onFinishWorkout: () => void
   onRestReset: () => void
 }
 
-function WorkoutPlayer({ player, setPlayer, onRecord, onFinish, onFinishWorkout, onRestReset }: WorkoutPlayerProps) {
-  const exCard = catalogue.find((c) => c.id === player.exercise.exerciseId)
+function WorkoutPlayer({ player, exerciseRecord, setPlayer, onRecord, onFinish, onFinishWorkout, onRestReset }: WorkoutPlayerProps) {
+  const exCard = exerciseRecord
   const card = exCard ? buildAgentCard(exCard) : null
   const [weight, setWeight] = useState(player.exercise.weight > 0 ? player.exercise.weight : 10)
   const [reps, setReps] = useState(player.exercise.reps)
@@ -288,11 +384,25 @@ function WorkoutPlayer({ player, setPlayer, onRecord, onFinish, onFinishWorkout,
   const [comment, setComment] = useState('')
   const [last, setLast] = useState<{ weight: number; reps: number } | null>(null)
   const [restPaused, setRestPaused] = useState(false)
+  const [recordError, setRecordError] = useState(false)
   const restTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const primaryNames = card ? getMuscleNames(card.primary) : []
   const minutes = String(Math.floor(player.restSeconds / 60)).padStart(2, '0')
   const seconds = String(player.restSeconds % 60).padStart(2, '0')
+
+  const record = async () => {
+    setRecordError(false)
+    try {
+      await onRecord(weight, reps, rpe ?? undefined, rir ?? undefined, comment.trim() || undefined)
+      setLast({ weight, reps })
+      setRpe(null)
+      setRir(null)
+      setComment('')
+    } catch {
+      setRecordError(true)
+    }
+  }
 
   useEffect(() => {
     if (!restPaused && player.restSeconds > 0) {
@@ -309,7 +419,13 @@ function WorkoutPlayer({ player, setPlayer, onRecord, onFinish, onFinishWorkout,
       <section className="surface anatomy-card">
         <h2>{player.exercise.name}</h2>
         <p className="muted">{primaryNames.join(', ') || t('exercise.muscles')}</p>
-        {card && <MuscleMap primary={card.primary} synergists={card.synergists} antagonists={card.antagonists} view='front' />}
+        {exCard?.media_type === 'atlas' ? (
+          <Suspense fallback={<div className="atlas3d-status" role="status">{t('atlas.loading')}</div>}>
+            <Atlas3D selectedExercise={exCard} selectedMuscleId={card?.primary[0] ?? null} />
+          </Suspense>
+        ) : exCard && (exCard.media_type === 'image' || exCard.media_type === 'video')
+          ? <ExerciseVisual exercise={exCard} />
+          : card && <MuscleMap primary={card.primary} synergists={card.synergists} antagonists={card.antagonists} view={exCard?.view === 'back' ? 'back' : 'front'} />}
       </section>
       <section className="surface set-editor">
         <div className="previous-set">
@@ -319,11 +435,12 @@ function WorkoutPlayer({ player, setPlayer, onRecord, onFinish, onFinishWorkout,
         <CounterBig label={t('recording.weight')} value={weight} unit={t('common.kg')} onMinus={() => setWeight((v) => Math.max(0, v - 1))} onPlus={() => setWeight((v) => v + 1)} />
         <CounterBig label={t('recording.repetitions')} value={reps} unit={t('common.reps')} onMinus={() => setReps((v) => Math.max(1, v - 1))} onPlus={() => setReps((v) => v + 1)} />
         <div className="rpe-rir">
-          <Counter label='RPE' value={rpe ?? 0} unit='' onMinus={() => setRpe((v: number | null) => Math.max(0, (v ?? 0) - 1))} onPlus={() => setRpe((v: number | null) => Math.min(10, (v ?? 0) + 1))} />
-          <Counter label='RIR' value={rir ?? 0} unit='' onMinus={() => setRir((v: number | null) => Math.max(0, (v ?? 0) - 1))} onPlus={() => setRir((v: number | null) => (v ?? 0) + 1)} />
+          <Counter label='RPE' value={rpe ?? 0} unit='' onMinus={() => setRpe((v: number | null) => v === null ? null : Math.max(1, v - 1))} onPlus={() => setRpe((v: number | null) => Math.min(10, (v ?? 0) + 1))} />
+          <Counter label='RIR' value={rir ?? 0} unit='' onMinus={() => setRir((v: number | null) => Math.max(0, (v ?? 0) - 1))} onPlus={() => setRir((v: number | null) => Math.min(20, (v ?? 0) + 1))} />
         </div>
         <input className="program-comment" value={comment} placeholder={t('program.comment')} onChange={(e) => setComment(e.target.value)} />
-        <button className="button button--dark button--wide" onClick={() => { onRecord(weight, reps); setLast({ weight, reps }); setComment('') }}>{t('recording.record')}</button>
+        <button className="button button--dark button--wide" onClick={() => void record()}>{t('recording.record')}</button>
+        {recordError && <p className="error-text" role="alert">{t('recording.localSaveError')}</p>}
         <div className="rest-controls">
           <span className="rest-label">{t('recording.rest')}</span>
           <strong className="rest-time">{minutes}:{seconds}</strong>
@@ -336,7 +453,8 @@ function WorkoutPlayer({ player, setPlayer, onRecord, onFinish, onFinishWorkout,
           <h4>{t('training.setsLog')}</h4>
           {player.sets.map((e) => (
             <div className="set-row" key={e.setNumber}>
-              <span>{e.setNumber}</span><span>{e.weight} {t('common.kg')} × {e.reps}</span>{e.rpe ? <span className="muted">· RPE {e.rpe}</span> : null}
+              <span>{e.setNumber}</span><span>{e.weight} {t('common.kg')} × {e.reps}</span>{e.rpe !== undefined ? <span className="muted">· RPE {e.rpe}</span> : null}{e.rir !== undefined ? <span className="muted">· RIR {e.rir}</span> : null}
+              {e.comment && <span className="muted">{e.comment}</span>}
             </div>
           ))}
         </div>

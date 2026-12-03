@@ -13,7 +13,11 @@ export const AgentCardSchema = z.object({
 }).strict()
 
 export type AgentCard = z.infer<typeof AgentCardSchema>
-export type ExerciseRecord = (typeof exercises)[number]
+export type ExerciseRecord = (typeof exercises)[number] & {
+  media_type?: 'atlas' | 'image' | 'video' | null
+  media_url?: string | null
+  video_url?: string | null
+}
 
 const QUERY_STOPWORDS = new Set([
   'как', 'делать', 'выполнять', 'правильно', 'покажи', 'объясни', 'техника', 'технику',

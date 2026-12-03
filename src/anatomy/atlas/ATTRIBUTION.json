@@ -1,10 +1,31 @@
 {
-  "title": "BodyParts3D",
-  "author": "The Database Center for Life Science",
-  "source": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/",
-  "license": "CC Attribution 4.0 International",
-  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-  "note": "3D models from BodyParts3D database. Left/right pairs merged into logical muscle IDs.",
-  "convertedAt": "2026-11-26T14:31:01.465Z",
-  "muscleCount": 20
+  "title": "Z-Anatomy / BodyParts3D",
+  "authors": [
+    "Lluís Vinent (Z-Anatomy)",
+    "The Database Center for Life Science (BodyParts3D)"
+  ],
+  "source": "https://github.com/LluisV/Z-Anatomy/tree/6c7f9016bd5899ac8edafd31b9900c151df42ed6/Resources/Models",
+  "additionalSources": [
+    {
+      "title": "BodyParts3D",
+      "author": "The Database Center for Life Science",
+      "source": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/",
+      "license": "CC BY-SA 2.1 Japan",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.1/jp/"
+    }
+  ],
+  "licenses": [
+    {
+      "name": "CC BY-SA 4.0",
+      "url": "https://creativecommons.org/licenses/by-sa/4.0/"
+    },
+    {
+      "name": "CC BY-SA 2.1 Japan",
+      "url": "https://creativecommons.org/licenses/by-sa/2.1/jp/"
+    }
+  ],
+  "note": "Меши SkeletalSystem100.fbx и MuscularSystem100.fbx преобразованы в GLB, приведены к общей системе координат и нормализованы совместно. Из скелета удалены 9 отсоединённых тонких геометрических артефактов. FBX уже использует вертикальную ось Y и переднюю сторону +Z; стороны тела сохранены.",
+  "convertedAt": "2026-12-03T14:56:15.384Z",
+  "skeletonMeshCount": 275,
+  "muscleGroupCount": 28
 }

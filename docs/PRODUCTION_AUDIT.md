@@ -1,5 +1,7 @@
 # FORMA — Production Audit Report
 
+> Historical snapshot from 2026-11-26. Its implementation and test counts are outdated; see [PROJECT_AUDIT.md](./PROJECT_AUDIT.md) for the current repository assessment.
+
 **Date:** 2026-11-26  
 **Project:** FORMA Training App (Vite + React 18 + TypeScript + Supabase)  
 **Build Status:** ✅ `npm run validate` (39/39), `npm run test:run` (21/21), `npm run build` ✅  

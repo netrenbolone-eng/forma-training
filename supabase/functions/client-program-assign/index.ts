@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
       const body = AssignSchema.parse(await req.json())
       const { data: program, error: progError } = await admin
         .from('programs')
-        .select('id, title, trainer_link_id, program_type, client_link_id')
+        .select('id, title, trainer_link_id, program_type, client_link_id, source_program_id')
         .eq('id', body.programId)
         .single()
       if (progError || !program) return jsonResponse({ error: 'PROGRAM_NOT_FOUND' }, 404)
@@ -47,6 +47,17 @@ Deno.serve(async (req) => {
           .maybeSingle()
         versionId = ver?.id ?? null
       }
+      if (!versionId) return jsonResponse({ error: 'PROGRAM_VERSION_NOT_PUBLISHED' }, 409)
+
+      const { data: version, error: versionError } = await admin
+        .from('program_versions')
+        .select('id')
+        .eq('id', versionId)
+        .eq('program_id', body.programId)
+        .eq('is_published', true)
+        .maybeSingle()
+      if (versionError) throw versionError
+      if (!version) return jsonResponse({ error: 'PROGRAM_VERSION_NOT_FOUND' }, 404)
 
       const { data: assignment, error } = await admin.from('client_program_assignments').upsert({
         client_link_id: body.clientLinkId,
@@ -59,12 +70,13 @@ Deno.serve(async (req) => {
       if (error) throw error
 
       // Mark program as coach type and link to client
-      await admin.from('programs').update({
+      const { error: programUpdateError } = await admin.from('programs').update({
         program_type: 'coach',
         source_program_id: program.source_program_id ?? body.programId,
         client_link_id: body.clientLinkId,
         updated_at: new Date().toISOString(),
       }).eq('id', body.programId)
+      if (programUpdateError) throw programUpdateError
 
       await logAdminAction(admin, session.userId, 'CLIENT_PROGRAM_ASSIGN', clientLink.user_id ?? null, {
         assignment_id: assignment.id,

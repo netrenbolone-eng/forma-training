@@ -1,11 +1,16 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Icon } from '../../components/Icons'
+import { CustomExerciseForm } from '../../components/CustomExerciseForm'
+import { ExerciseVisual } from '../../components/ExerciseVisual'
 import { MuscleMap } from '../../components/MuscleMap'
 import { PageBack } from '../../components/PageBack'
+import { ProgramDayTabs } from '../../components/ProgramDayTabs'
 import { t } from '../../i18n'
 import { supabase, supabaseConfigured } from '../../lib/supabase'
 import catalogue from '../../data/exercises.json'
-import { buildAgentCard, getMuscleNames } from '../../lib/agent'
+import { buildAgentCard, getMuscleNames, type ExerciseRecord } from '../../lib/agent'
+import { getProgramDayTitle, MAX_PROGRAM_DAYS } from '../../lib/programDays'
+import { loadCustomExercises } from '../../lib/customExercises'
 
 type ProgramItem = {
   id: string
@@ -30,16 +35,39 @@ export function ProgramEditorPage({ go }: PageProps) {
   const [query, setQuery] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [customExercises, setCustomExercises] = useState<ExerciseRecord[]>([])
+  const [customExerciseFormOpen, setCustomExerciseFormOpen] = useState(false)
+  const [canCreateExercises, setCanCreateExercises] = useState(false)
+  const [exerciseLoadError, setExerciseLoadError] = useState(false)
 
+  const allExercises = useMemo(() => [...catalogue, ...customExercises], [customExercises])
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('ru').replace(/ё/g, 'е')
-    if (!q) return catalogue.slice(0, 12)
-    return catalogue.filter((e) =>
+    if (!q) return allExercises.slice(0, 12)
+    return allExercises.filter((e) =>
       [e.name_ru, e.name_latin, ...e.aliases].some((v) =>
         v.toLocaleLowerCase('ru').replace(/ё/g, 'е').includes(q)
       )
     )
-  }, [query])
+  }, [allExercises, query])
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      if (!supabase) return
+      try {
+        const { data: role, error: roleError } = await supabase.rpc('app_current_role')
+        if (roleError) throw roleError
+        if (!cancelled) setCanCreateExercises(role === 'owner' || role === 'user')
+        const exercises = await loadCustomExercises()
+        if (!cancelled) setCustomExercises(exercises)
+      } catch (error) {
+        console.error('Unable to load custom exercises for the program editor.', error)
+        if (!cancelled) setExerciseLoadError(true)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [])
 
   const currentDay = days[dayIndex]
   const activeDayId = currentDay.id
@@ -78,6 +106,26 @@ export function ProgramEditorPage({ go }: PageProps) {
         d.id === activeDayId ? { ...d, items: d.items.filter((i) => i.id !== itemId) } : d
       )
     )
+  }
+
+  const addDay = (dayIndex: number) => {
+    if (days.length >= MAX_PROGRAM_DAYS) return
+    if (days.some((day) => day.dayIndex === dayIndex)) return
+    const nextDay: Day = {
+      id: crypto.randomUUID(),
+      dayIndex,
+      title: getProgramDayTitle(dayIndex),
+      items: [],
+    }
+    const updatedDays = [...days, nextDay].sort((a, b) => a.dayIndex - b.dayIndex)
+    setDays(updatedDays)
+    setDayIndex(updatedDays.findIndex((day) => day.id === nextDay.id))
+  }
+
+  const removeDay = (day: Day, index: number) => {
+    if (days.length <= 1) return
+    setDays((current) => current.filter((entry) => entry.id !== day.id))
+    setDayIndex((current) => Math.min(current > index ? current - 1 : current, days.length - 2))
   }
 
   const updateItem = (itemId: string, patch: Partial<ProgramItem>) => {
@@ -143,33 +191,17 @@ export function ProgramEditorPage({ go }: PageProps) {
         placeholder={t('program.namePlaceholder')}
         onChange={(e) => setTitle(e.target.value)}
       />
-      <div className="day-tabs">
-        {days.map((d, i) => (
-          <button
-            key={d.id}
-            className={`day-tab ${i === dayIndex ? 'is-selected' : ''}`}
-            onClick={() => setDayIndex(i)}
-          >
-            {d.title}
-          </button>
-        ))}
-        <button
-          className="button button--light"
-          onClick={() =>
-            setDays([
-              ...days,
-              {
-                id: crypto.randomUUID(),
-                dayIndex: days.length,
-                title: `День ${String.fromCharCode(65 + days.length)}`,
-                items: [],
-              },
-            ])
-          }
-        >
-          + {t('program.addDay')}
-        </button>
-      </div>
+      <ProgramDayTabs
+        days={days}
+        activeDayIndex={currentDay.dayIndex}
+        onSelect={(selectedDay) => setDayIndex(days.findIndex((day) => day.dayIndex === selectedDay))}
+        onAdd={addDay}
+        onRemove={(removedDay) => {
+          const index = days.findIndex((day) => day.dayIndex === removedDay)
+          const day = days[index]
+          if (day) removeDay(day, index)
+        }}
+      />
       <div className="search-field">
         <Icon name="search" size={20} />
         <input
@@ -177,8 +209,13 @@ export function ProgramEditorPage({ go }: PageProps) {
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('program.searchExercises')}
         />
-        <button className="mic-small" aria-label={t('common.search')} />
       </div>
+      {canCreateExercises && (
+        <button className="button button--light button--wide custom-exercise-launch" onClick={() => setCustomExerciseFormOpen(true)}>
+          <Icon name="plus" size={18} /> {t('customExercise.create')}
+        </button>
+      )}
+      {exerciseLoadError && <p className="error-text" role="alert">{t('customExercise.loadError')}</p>}
       {filtered.map((ex) => {
         const card = buildAgentCard(ex)
         return (
@@ -189,6 +226,7 @@ export function ProgramEditorPage({ go }: PageProps) {
                 <h2>{ex.name_ru}</h2>
               </div>
             </div>
+            <ExerciseVisual exercise={ex} compact />
             <p className="result-description">{getMuscleNames(card.primary).join(', ')}</p>
             <button className="button button--dark" onClick={() => addExercise(ex)}>
               {t('program.add')}
@@ -266,6 +304,15 @@ export function ProgramEditorPage({ go }: PageProps) {
         {saving ? t('common.loading') : saved ? t('common.saved') : t('common.save')}
       </button>
       {saved && <p className="muted">{t('program.savedNote')}</p>}
+      {customExerciseFormOpen && (
+        <CustomExerciseForm
+          onClose={() => setCustomExerciseFormOpen(false)}
+          onCreated={(exercise) => {
+            setCustomExercises((current) => [...current, exercise])
+            addExercise(exercise)
+          }}
+        />
+      )}
     </div>
   )
 }

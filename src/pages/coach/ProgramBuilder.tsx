@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Icon } from '../../components/Icons'
+import { CustomExerciseForm } from '../../components/CustomExerciseForm'
+import { ExerciseVisual } from '../../components/ExerciseVisual'
 import { MuscleMap } from '../../components/MuscleMap'
 import { PageBack } from '../../components/PageBack'
+import { ProgramDayTabs } from '../../components/ProgramDayTabs'
 import { t } from '../../i18n'
 import { supabase } from '../../lib/supabase'
 import catalogue from '../../data/exercises.json'
-import { buildAgentCard, getMuscleNames } from '../../lib/agent'
+import { buildAgentCard, getMuscleNames, type ExerciseRecord } from '../../lib/agent'
+import { getProgramDayTitle, MAX_PROGRAM_DAYS } from '../../lib/programDays'
+import { loadCustomExercises } from '../../lib/customExercises'
 
 type Item = {
   id: string
@@ -35,16 +40,41 @@ export function CoachProgramBuilderPage({ go, subId, setSubId }: PageProps) {
   const [query, setQuery] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [saveError, setSaveError] = useState(false)
+  const [removedDayIds, setRemovedDayIds] = useState<Array<{ id: string; dayIndex: number }>>([])
+  const [customExercises, setCustomExercises] = useState<ExerciseRecord[]>([])
+  const [customExerciseFormOpen, setCustomExerciseFormOpen] = useState(false)
+  const [canCreateExercises, setCanCreateExercises] = useState(false)
+  const [exerciseLoadError, setExerciseLoadError] = useState(false)
 
+  const allExercises = useMemo(() => [...catalogue, ...customExercises], [customExercises])
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase('ru').replace(/ё/g, 'е')
-    if (!q) return catalogue.slice(0, 12)
-    return catalogue.filter((e) =>
+    if (!q) return allExercises.slice(0, 12)
+    return allExercises.filter((e) =>
       [e.name_ru, e.name_latin, ...e.aliases].some((v) =>
         v.toLocaleLowerCase('ru').replace(/ё/g, 'е').includes(q)
       )
     )
-  }, [query])
+  }, [allExercises, query])
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      if (!supabase) return
+      try {
+        const { data: role, error: roleError } = await supabase.rpc('app_current_role')
+        if (roleError) throw roleError
+        if (!cancelled) setCanCreateExercises(role === 'owner' || role === 'user')
+        const exercises = await loadCustomExercises()
+        if (!cancelled) setCustomExercises(exercises)
+      } catch (error) {
+        console.error('Unable to load custom exercises for the program builder.', error)
+        if (!cancelled) setExerciseLoadError(true)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [])
 
   useEffect(() => {
     if (!subId || !supabase) return
@@ -69,7 +99,7 @@ export function CoachProgramBuilderPage({ go, subId, setSubId }: PageProps) {
           items: (items ?? []).map((it) => ({
             id: `item-${crypto.randomUUID()}`,
             exerciseId: it.exercise_id,
-            name: '',
+            name: catalogue.find((exercise) => exercise.id === it.exercise_id)?.name_ru ?? it.exercise_id,
             sets: it.sets,
             repsFrom: it.reps_from ?? 8,
             repsTo: it.reps_to ?? 12,
@@ -84,7 +114,8 @@ export function CoachProgramBuilderPage({ go, subId, setSubId }: PageProps) {
           })),
         })
       }
-      setDays(loaded)
+      setDays(loaded.length ? loaded : [{ id: 'd0', dayIndex: 0, title: getProgramDayTitle(0), items: [] }])
+      setRemovedDayIds([])
     })()
   }, [subId])
 
@@ -147,30 +178,55 @@ export function CoachProgramBuilderPage({ go, subId, setSubId }: PageProps) {
     )
   }
 
+  const addDay = (dayIndex: number) => {
+    if (days.length >= MAX_PROGRAM_DAYS || days.some((day) => day.dayIndex === dayIndex)) return
+    const nextDay: Day = {
+      id: crypto.randomUUID(),
+      dayIndex,
+      title: getProgramDayTitle(dayIndex),
+      items: [],
+    }
+    const updatedDays = [...days, nextDay].sort((a, b) => a.dayIndex - b.dayIndex)
+    setDays(updatedDays)
+    setRemovedDayIds((current) => current.filter((day) => day.dayIndex !== dayIndex))
+    setDayIndex(updatedDays.findIndex((day) => day.id === nextDay.id))
+  }
+
+  const removeDay = (day: Day, index: number) => {
+    if (days.length <= 1) return
+    setDays((current) => current.filter((entry) => entry.id !== day.id))
+    if (day.id.startsWith('day-')) {
+      setRemovedDayIds((current) => [...current.filter((entry) => entry.id !== day.id.slice(4)), { id: day.id.slice(4), dayIndex: day.dayIndex }])
+    }
+    setDayIndex((current) => Math.min(current > index ? current - 1 : current, days.length - 2))
+  }
+
   const save = async () => {
     if (!supabase) return
     setSaving(true)
+    setSaveError(false)
     try {
-      const me: any = await supabase.functions.invoke('auth-me', { body: { action: 'me' } })
+      const { data: me, error: meError } = await supabase.functions.invoke('auth-me', { body: { action: 'me' } })
+      if (meError) throw meError
       const linkId = me?.linkId
-      if (!linkId) return
+      if (!linkId) throw new Error('Coach link is unavailable')
 
       let programId = subId
       if (!programId) {
         const { data, error } = await supabase
           .from('programs')
-          .insert({ title: title || 'Программа', description, trainer_link_id: linkId, client_link_id: linkId, version: 1 })
+          .insert({ title: title || 'Программа', description, trainer_link_id: linkId, client_link_id: linkId, program_type: 'coach', version: 1 })
           .select('id')
           .single()
         if (error) throw error
         programId = data.id
       } else {
-        const { error } = await supabase.from('programs').update({ title, description }).eq('id', programId)
+        const { error } = await supabase.from('programs').update({ title, description, program_type: 'coach' }).eq('id', programId)
         if (error) throw error
       }
 
       for (const day of days) {
-        let dayId: string | null = day.id.startsWith('day-') ? null : day.id
+        let dayId: string | null = day.id.startsWith('day-') ? day.id.slice(4) : null
         if (!dayId) {
           const { data: drow, error: derr } = await supabase
             .from('program_days')
@@ -202,9 +258,42 @@ export function CoachProgramBuilderPage({ go, subId, setSubId }: PageProps) {
           if (ierr) throw ierr
         }
       }
+
+      for (const day of removedDayIds) {
+        const { error } = await supabase.from('program_days').delete().eq('id', day.id).eq('program_id', programId)
+        if (error) throw error
+      }
+
+      const { error: publishError } = await supabase.functions.invoke('program-version-publish', {
+        body: {
+          programId,
+          title: title || 'Программа',
+          description,
+          days: days.map((day) => ({
+            dayIndex: day.dayIndex,
+            title: day.title,
+            items: day.items.map((item, index) => ({
+              exerciseId: item.exerciseId,
+              sets: item.sets,
+              repsFrom: item.repsFrom,
+              repsTo: item.repsTo,
+              targetWeightKg: item.weight,
+              restSeconds: item.restSeconds,
+              tempo: item.tempo || undefined,
+              rpe: item.rpe ?? undefined,
+              rir: item.rir ?? undefined,
+              instruction: item.instruction || undefined,
+              videoUrl: item.videoUrl || undefined,
+              sortOrder: index,
+            })),
+          })),
+        },
+      })
+      if (publishError) throw publishError
+      setRemovedDayIds([])
       setSaved(true)
     } catch {
-      // ignore
+      setSaveError(true)
     } finally {
       setSaving(false)
     }
@@ -226,33 +315,17 @@ export function CoachProgramBuilderPage({ go, subId, setSubId }: PageProps) {
         placeholder={t('program.descriptionPlaceholder')}
         onChange={(e) => setDescription(e.target.value)}
       />
-      <div className="day-tabs">
-        {days.map((d, i) => (
-          <button
-            key={d.id}
-            className={`day-tab ${i === dayIndex ? 'is-selected' : ''}`}
-            onClick={() => setDayIndex(i)}
-          >
-            {d.title}
-          </button>
-        ))}
-        <button
-          className="button button--light"
-          onClick={() =>
-            setDays([
-              ...days,
-              {
-                id: crypto.randomUUID(),
-                dayIndex: days.length,
-                title: `День ${String.fromCharCode(65 + days.length)}`,
-                items: [],
-              },
-            ])
-          }
-        >
-          + {t('program.addDay')}
-        </button>
-      </div>
+      <ProgramDayTabs
+        days={days}
+        activeDayIndex={activeDay.dayIndex}
+        onSelect={(selectedDay) => setDayIndex(days.findIndex((day) => day.dayIndex === selectedDay))}
+        onAdd={addDay}
+        onRemove={(removedDay) => {
+          const index = days.findIndex((day) => day.dayIndex === removedDay)
+          const day = days[index]
+          if (day) removeDay(day, index)
+        }}
+      />
       <div className="search-field">
         <Icon name="search" size={20} />
         <input
@@ -261,6 +334,12 @@ export function CoachProgramBuilderPage({ go, subId, setSubId }: PageProps) {
           placeholder={t('program.searchExercises')}
         />
       </div>
+      {canCreateExercises && (
+        <button className="button button--light button--wide custom-exercise-launch" onClick={() => setCustomExerciseFormOpen(true)}>
+          <Icon name="plus" size={18} /> {t('customExercise.create')}
+        </button>
+      )}
+      {exerciseLoadError && <p className="error-text" role="alert">{t('customExercise.loadError')}</p>}
       {filtered.map((ex) => {
         const card = buildAgentCard(ex)
         return (
@@ -271,6 +350,7 @@ export function CoachProgramBuilderPage({ go, subId, setSubId }: PageProps) {
                 <h2>{ex.name_ru}</h2>
               </div>
             </div>
+            <ExerciseVisual exercise={ex} compact />
             <p className="result-description">{getMuscleNames(card.primary).join(', ')}</p>
             <button className="button button--dark" onClick={() => addExercise(ex)}>
               {t('program.add')}
@@ -386,7 +466,17 @@ export function CoachProgramBuilderPage({ go, subId, setSubId }: PageProps) {
       >
         {saving ? t('common.loading') : saved ? t('common.saved') : t('common.save')}
       </button>
+      {saveError && <p className="error-text" role="alert">{t('program.saveError')}</p>}
       {saved && <p className="muted">{t('program.versionNote')}</p>}
+      {customExerciseFormOpen && (
+        <CustomExerciseForm
+          onClose={() => setCustomExerciseFormOpen(false)}
+          onCreated={(exercise) => {
+            setCustomExercises((current) => [...current, exercise])
+            addExercise(exercise)
+          }}
+        />
+      )}
     </div>
   )
 

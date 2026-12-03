@@ -1,148 +1,85 @@
 #!/usr/bin/env node
 /**
- * BodyParts3D -> GLB processing script for FORMA 3D Atlas.
- *
- * License: CC Attribution 4.0 International
- * Source: https://dbarchive.biosciencedbc.jp/en/bodyparts3d/
- * Attribution: "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International"
+ * Download and convert the pinned Z-Anatomy skeleton and muscle models.
  *
  * Usage:
- *   node scripts/process-atlas.mjs [--download] [--map] [--convert-glb]
- *
- * Run in Cloud Shell or cloud runner. Requires network access to BodyParts3D.
+ *   node scripts/process-atlas.mjs --all
+ *   node scripts/process-atlas.mjs --download
+ *   node scripts/process-atlas.mjs --convert-glb
  */
 
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, basename, extname, dirname } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createWriteStream, existsSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { URL, fileURLToPath } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT = join(__dirname, '..');
-const ATLAS_DIR = join(ROOT, 'src', 'anatomy', 'atlas');
-const TMP_DIR = join(ROOT, '.atlas-tmp');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SOURCE_DIR = join(ROOT, '.atlas-tmp', 'z-anatomy');
+const SOURCE_COMMIT = '6c7f9016bd5899ac8edafd31b9900c151df42ed6';
+const SOURCE_BASE_URL = `https://raw.githubusercontent.com/LluisV/Z-Anatomy/${SOURCE_COMMIT}/Resources/Models`;
+const MODEL_FILES = ['MuscularSystem100.fbx', 'SkeletalSystem100.fbx', 'License.txt'];
 
-const BP3D_ISA_OBJ_ZIP = 'https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/isa_BP3D_4.0_obj_99.zip';
-const BP3D_ISA_PARTS = 'https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/isa_parts_list_e.txt';
-
-const ATTRIBUTION = {
-  title: 'BodyParts3D',
-  author: 'The Database Center for Life Science',
-  source: 'https://dbarchive.biosciencedbc.jp/en/bodyparts3d/',
-  license: 'CC Attribution 4.0 International',
-  licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-  note: 'Anatomical 3D models from BodyParts3D database. Left/right pairs merged into logical muscle IDs.'
-};
-
-function log(msg) {
-  console.log(`[${new Date().toISOString()}] ${msg}`);
+function log(message) {
+  console.log(`[${new Date().toISOString()}] ${message}`);
 }
 
-async function downloadFile(url, dest) {
+async function downloadFile(url, destination) {
   const response = await fetch(url);
-  if (!response.ok) throw new Error(`Download failed: ${url} (${response.status})`);
-  mkdirSync(dirname(dest), { recursive: true });
-  const file = createWriteStream(dest);
-  await pipeline(response.body, file);
-  log(`Downloaded: ${dest}`);
-}
-
-async function ensureDirs() {
-  mkdirSync(ATLAS_DIR, { recursive: true });
-  mkdirSync(TMP_DIR, { recursive: true });
-}
-
-function normalizeMuscleName(name) {
-  return name
-    .toLowerCase()
-    .replace(/_(l|r|left|right)$/i, '')
-    .replace(/-(left|right)$/i, '')
-    .replace(/_(left|right)$/i, '')
-    .replace(/\s*\(left\)\s*/i, '')
-    .replace(/\s*\(right\)\s*/i, '')
-    .replace(/\s*\[left\]\s*/i, '')
-    .replace(/\s*\[right\]\s*/i, '')
-    .replace(/[_\-\s]+/g, '-')
-    .replace(/[^a-z0-9\-]/g, '');
-}
-
-function buildMuscleIdMap(muscles) {
-  const map = new Map();
-  for (const m of muscles) {
-    const key = normalizeMuscleName(m.name_latin);
-    map.set(key, m.id);
-    map.set(m.id.toLowerCase(), m.id);
+  if (!response.ok || !response.body) {
+    throw new Error(`Download failed: ${url} (HTTP ${response.status})`);
   }
-  return map;
+  mkdirSync(dirname(destination), { recursive: true });
+  await pipeline(response.body, createWriteStream(destination));
+  log(`Downloaded ${destination}`);
 }
 
 async function download() {
-  await ensureDirs();
-  log('Downloading BodyParts3D IS-A Tree OBJ (136 MB)...');
-  await downloadFile(BP3D_ISA_OBJ_ZIP, join(TMP_DIR, 'bp3d-isa.zip'));
-  log('Downloading parts list...');
-  await downloadFile(BP3D_ISA_PARTS, join(TMP_DIR, 'isa_parts_list_e.txt'));
-  log('Download complete.');
+  mkdirSync(SOURCE_DIR, { recursive: true });
+  for (const file of MODEL_FILES) {
+    const url = file === 'License.txt'
+      ? `${SOURCE_BASE_URL}/${file}`
+      : `${SOURCE_BASE_URL}/FBX/${file}`;
+    await downloadFile(url, join(SOURCE_DIR, file));
+  }
 }
 
-async function convert() {
-  log('Building muscle manifest...');
-  const musclesRaw = readFileSync(join(ROOT, 'src', 'anatomy', 'muscles.json'), 'utf8');
-  const muscles = JSON.parse(musclesRaw);
-
-  const partsPath = join(TMP_DIR, 'isa_parts_list_e.txt');
-  let partsText = '';
-  if (existsSync(partsPath)) {
-    partsText = readFileSync(partsPath, 'utf8');
+function convert() {
+  for (const file of MODEL_FILES.slice(0, 2)) {
+    const path = join(SOURCE_DIR, file);
+    if (!existsSync(path)) {
+      throw new Error(`The Z-Anatomy model is missing: ${path}. Run with --download first.`);
+    }
   }
-
-  const idMap = buildMuscleIdMap(muscles);
-
-  const manifest = {
-    source: ATTRIBUTION,
-    generatedAt: new Date().toISOString(),
-    muscles: [],
-  };
-
-  for (const m of muscles) {
-    manifest.muscles.push({
-      muscle_id: m.id,
-      name_ru: m.name_ru,
-      name_latin: m.name_latin,
-      group: m.group,
-      view: m.view,
-      origin: m.origin,
-      insertion: m.insertion,
-      function: m.function,
-      atlas_object_ids: [],
-      glb: `atlas/${m.id}.glb`,
-    });
-  }
-
-  writeFileSync(join(ATLAS_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2));
-  writeFileSync(join(ATLAS_DIR, 'ATTRIBUTION.json'), JSON.stringify(ATTRIBUTION, null, 2));
-
-  log(`Manifest written: ${ATLAS_DIR}/manifest.json (${manifest.muscles.length} muscles)`);
-  log('GLB conversion: run conversion per muscle OBJ file in an environment with Three.js installed.');
-}
-
-async function convertGlb() {
-  log('GLB conversion requires Three.js GLTFExporter.');
-  log('Install: npm install three @gltf-transform/core');
-  log('Then run conversion per muscle OBJ file.');
+  execFileSync(process.execPath, [join(ROOT, 'scripts', 'convert-z-anatomy-to-glb.mjs')], {
+    cwd: ROOT,
+    stdio: 'inherit',
+  });
 }
 
 async function main() {
-  const args = process.argv.slice(2);
-  if (args.includes('--download')) await download();
-  if (args.includes('--map') || args.length === 0) await convert();
-  if (args.includes('--convert-glb')) await convertGlb();
-  if (!args.includes('--download') && !args.includes('--map') && !args.includes('--convert-glb')) {
-    log('Usage: node scripts/process-atlas.mjs [--download] [--map] [--convert-glb]');
+  const args = new Set(process.argv.slice(2));
+  if (args.has('--all')) {
+    await download();
+    convert();
+    return;
+  }
+  if (args.has('--download')) {
+    await download();
+    return;
+  }
+  if (args.has('--convert-glb')) {
+    convert();
+    return;
+  }
+  if (args.size === 0) {
+    log('Usage: node scripts/process-atlas.mjs [--all | --download | --convert-glb]');
+  } else {
+    throw new Error(`Unsupported atlas option: ${[...args].join(', ')}`);
   }
 }
 
-await main().catch((err) => {
-  console.error(err);
-  process.exit(1);
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
 });

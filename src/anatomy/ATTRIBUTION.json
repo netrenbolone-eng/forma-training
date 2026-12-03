@@ -9,7 +9,23 @@
       "file": "back.svg",
       "author": "Команда проекта FORMA",
       "license": "Собственная схематичная SVG-заготовка, созданная для проекта; внешние изображения не использованы."
+    },
+    {
+      "file": "atlas/skeleton.glb, atlas/*.glb (BodyParts3D)",
+      "author": "The Database Center for Life Science",
+      "license": "CC BY-SA 2.1 Japan",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.1/jp/",
+      "source": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/",
+      "changes": "Исходная анатомическая база использована в моделях Z-Anatomy; производные 3D-модели распространяются с сохранением условий ShareAlike."
+    },
+    {
+      "file": "atlas/skeleton.glb, atlas/*.glb (Z-Anatomy)",
+      "author": "Lluís Vinent",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+      "source": "https://github.com/LluisV/Z-Anatomy/tree/6c7f9016bd5899ac8edafd31b9900c151df42ed6/Resources/Models",
+      "changes": "FBX-модели скелета и мышц преобразованы в GLB, геометрия нормализована в общей системе координат; стороны тела сохранены."
     }
   ],
-  "external_assets_used": false
+  "external_assets_used": true
 }

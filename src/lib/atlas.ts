@@ -22,6 +22,15 @@ export type AtlasManifest = {
     licenseUrl: string;
     note: string;
   };
+  additionalSources?: Array<{
+    title: string;
+    author: string;
+    source: string;
+    license: string;
+    licenseUrl: string;
+  }>;
+  skeleton?: string;
+  skeleton_object_ids?: string[];
   generatedAt: string;
   muscles: AtlasMuscle[];
 };
@@ -29,10 +38,10 @@ export type AtlasManifest = {
 export type MuscleColorRole = 'primary' | 'synergist' | 'antagonist' | 'neutral';
 
 const MUSCLE_COLORS: Record<MuscleColorRole, number> = {
-  primary: 0xff0000,        // red
-  synergist: 0xff9999,      // light red
-  antagonist: 0x808080,     // gray
-  neutral: 0xcccccc,        // light gray neutral
+  primary: 0xc7f36a,
+  synergist: 0xf0a36f,
+  antagonist: 0x82918a,
+  neutral: 0xc98e72,
 };
 
 export function getMuscleColor(role: MuscleColorRole): number {
@@ -50,8 +59,8 @@ export function loadAtlasManifest(): AtlasManifest | null {
   }
 }
 
-export function findMuscleById(muscle_id: string): AtlasMuscle | undefined {
-  return (musclesData as unknown as Array<AtlasMuscle>).find((m) => m.muscle_id === muscle_id);
+export function findMuscleById(muscle_id: string): (typeof musclesData)[number] | undefined {
+  return musclesData.find((muscle) => muscle.id === muscle_id);
 }
 
 export function getMuscleColorRole(

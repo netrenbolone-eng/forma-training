@@ -1,6 +1,8 @@
-# FORMA — внутренний отчёт аудита (внутренний)
+# FORMA — исторический отчёт аудита
 
-## Состояние проекта на момент аудита
+> Снимок ниже устарел и не отражает текущую реализацию. Актуальная оценка, проверки и оставшиеся блокеры находятся в [docs/PROJECT_AUDIT.md](./docs/PROJECT_AUDIT.md).
+
+## Состояние проекта на момент исторического аудита
 
 Стек: Vite 6 + React 18 + TypeScript (strict) + Tailwind, Supabase (Postgres, RLS, Edge Functions, Anonymous Auth), IndexedDB (очередь подходов, сессия), PWA, Capacitor 8 (Android). Сборка проходит (`tsc --noEmit` + `vite build`), 47 тестов пройдены, dev-сервер открывается на :5173.
 

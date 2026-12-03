@@ -64,6 +64,12 @@ export interface OutboxRecordV2 {
     session_id?: string
     source: 'manual' | 'voice' | 'offline-sync'
     note?: string
+    rpe?: number
+    rir?: number
+    program_version_id?: string
+    planned_weight_kg?: number
+    planned_reps?: number
+    planned_sets?: number
   }
   created_at: string
 }
@@ -80,6 +86,12 @@ export async function addOutbox(record: {
     session_id?: string
     source: 'manual' | 'voice' | 'offline-sync'
     note?: string
+    rpe?: number
+    rir?: number
+    program_version_id?: string
+    planned_weight_kg?: number
+    planned_reps?: number
+    planned_sets?: number
   }
   created_at: string
 }): Promise<void> {
@@ -104,6 +116,12 @@ export async function listOutbox(): Promise<Array<{
     session_id?: string
     source: 'manual' | 'voice' | 'offline-sync'
     note?: string
+    rpe?: number
+    rir?: number
+    program_version_id?: string
+    planned_weight_kg?: number
+    planned_reps?: number
+    planned_sets?: number
   }
   created_at: string
 }>> {

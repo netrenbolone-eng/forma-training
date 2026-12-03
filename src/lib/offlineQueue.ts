@@ -6,8 +6,19 @@ export interface SetLogInput {
   weight: number
   reps: number
   note?: string
+  rpe?: number
+  rir?: number
+  programVersionId?: string
+  plannedWeightKg?: number
+  plannedReps?: number
+  plannedSets?: number
   workoutSessionId?: string
   source?: 'manual' | 'voice' | 'offline-sync'
+}
+
+export interface WorkoutSessionContext {
+  programType?: 'own' | 'coach'
+  programVersionId?: string
 }
 
 export interface OutboxItem {
@@ -23,6 +34,12 @@ export interface OutboxItem {
     session_id?: string
     source: 'manual' | 'voice' | 'offline-sync'
     note?: string
+    rpe?: number
+    rir?: number
+    program_version_id?: string
+    planned_weight_kg?: number
+    planned_reps?: number
+    planned_sets?: number
   }
 }
 
@@ -43,6 +60,12 @@ export async function enqueueSet(input: SetLogInput): Promise<string> {
       session_id: workoutSessionId,
       source: input.source ?? 'manual',
       ...(input.note ? { note: input.note } : {}),
+      ...(input.rpe !== undefined ? { rpe: input.rpe } : {}),
+      ...(input.rir !== undefined ? { rir: input.rir } : {}),
+      ...(input.programVersionId ? { program_version_id: input.programVersionId } : {}),
+      ...(input.plannedWeightKg !== undefined ? { planned_weight_kg: input.plannedWeightKg } : {}),
+      ...(input.plannedReps !== undefined ? { planned_reps: input.plannedReps } : {}),
+      ...(input.plannedSets !== undefined ? { planned_sets: input.plannedSets } : {}),
     },
   })
   return eventId
@@ -69,7 +92,7 @@ async function getCurrentWorkoutSessionId(): Promise<string | undefined> {
   }
 }
 
-export async function startWorkoutSession(programId?: string): Promise<string | undefined> {
+export async function startWorkoutSession(programId?: string, context: WorkoutSessionContext = {}): Promise<string | undefined> {
   if (!supabase) return undefined
   try {
     const { data: session } = await supabase.auth.getSession()
@@ -81,6 +104,8 @@ export async function startWorkoutSession(programId?: string): Promise<string | 
       .insert({
         client_link_id: linkId,
         program_id: programId,
+        program_type: context.programType,
+        program_version_id: context.programVersionId,
         started_at: new Date().toISOString(),
       })
       .select('id')

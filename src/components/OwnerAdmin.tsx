@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { Icon } from './Icons'
+import { BrandLockup } from './BrandLockup'
 import { t } from '../i18n'
 import { Turnstile, useTurnstile } from './Turnstile'
 import { fnErrorText } from '../lib/fn'
@@ -196,7 +197,7 @@ export function OwnerAdmin() {
 
   return (
     <div className="app-shell">
-      <div className="app-topline"><div className="brand-mark"><span className="brand-dot" />{t('appName')} · {t('admin.title')}</div><button className="outline-button" onClick={() => { window.location.href = '/' }}>{t('common.close')}</button></div>
+      <div className="app-topline"><div className="brand-mark"><BrandLockup /><span>· {t('admin.title')}</span></div><button className="outline-button" onClick={() => { window.location.href = '/' }}>{t('common.close')}</button></div>
       <main className="app-content">
         <header className="page-heading"><p className="eyebrow">{t('admin.eyebrow')}</p><h1>{t('admin.title')}</h1><p className="muted lead">{t('admin.subtitle')}</p></header>
 

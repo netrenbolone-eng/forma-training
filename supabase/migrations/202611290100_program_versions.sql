@@ -39,7 +39,7 @@ create index if not exists program_version_days_version_idx on public.program_ve
 create table if not exists public.program_version_items (
   id uuid primary key default gen_random_uuid(),
   program_version_day_id uuid not null references public.program_version_days(id) on delete cascade,
-  exercise_id uuid not null references public.exercises(id),
+  exercise_id text not null references public.exercises(id),
   sets integer not null default 3,
   reps_from smallint,
   reps_to smallint,

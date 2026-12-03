@@ -69,9 +69,17 @@ describe('offlineQueue', () => {
 
     it('includes note when provided', async () => {
       addOutboxMock.mockResolvedValue(undefined)
-      await enqueueSet({ exerciseId: 'ex-001', weight: 20, reps: 8, note: 'крепко' })
+      await enqueueSet({ exerciseId: 'ex-001', weight: 20, reps: 8, note: 'крепко', rpe: 8, rir: 2, programVersionId: 'version-1', plannedWeightKg: 20, plannedReps: 8, plannedSets: 3 })
       const [record] = addOutboxMock.mock.calls[0]
-      expect(record.payload.note).toBe('крепко')
+      expect(record.payload).toMatchObject({
+        note: 'крепко',
+        rpe: 8,
+        rir: 2,
+        program_version_id: 'version-1',
+        planned_weight_kg: 20,
+        planned_reps: 8,
+        planned_sets: 3,
+      })
     })
   })
 
