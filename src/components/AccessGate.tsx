@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { App } from '../App'
 import { OwnerAdmin } from './OwnerAdmin'
-import { checkCurrentAccess, redeemCurrentLink, type GateState } from '../lib/access'
+import { checkCurrentAccess, redeemCurrentLink, shouldShowPublicApp, type GateState } from '../lib/access'
 import { signInAnonymously } from '../lib/auth'
 import { t } from '../i18n'
 
@@ -64,9 +64,15 @@ export function AccessGate() {
     return <App />
   }
 
+  if (ownerRoute && access.status !== 'loading' && !redeeming) {
+    return <main className="app-content"><section className="surface empty-state">{t('access.ownerOnly')}</section></main>
+  }
+
   if (access.status === 'loading' || redeeming) {
     return <main className="app-content"><section className="surface empty-state">{t('access.checking')}</section></main>
   }
+
+  if (shouldShowPublicApp(access.status, ownerRoute, redeemError)) return <App publicMode />
 
   return (
     <main className="app-content">

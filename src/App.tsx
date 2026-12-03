@@ -27,7 +27,7 @@ type TodayExercise = { id: string; exerciseId: string; name: string; sets: numbe
 type HistoryLog = { exercise_id: string; weight_kg: number; reps: number; performed_at: string }
 type WeeklyProgress = { week: string; volume: number; sets: number; exercises: number }
 
-export function App() {
+export function App({ publicMode = false }: { publicMode?: boolean }) {
   const [page, setPage] = useState<Page>('today')
   const [todayExercises, setTodayExercises] = useState<TodayExercise[]>([])
   const [selected, setSelected] = useState<TodayExercise | null>(null)
@@ -63,13 +63,14 @@ export function App() {
   const [workoutStarted, setWorkoutStarted] = useState(false)
   const [workoutStartTime, setWorkoutStartTime] = useState<string | null>(null)
   const [workoutCompleted, setWorkoutCompleted] = useState(false)
-  const [role, setRole] = useState<'owner' | 'user' | 'client'>(supabaseConfigured ? 'client' : 'user')
+  const [role, setRole] = useState<'owner' | 'user' | 'client' | 'guest'>(publicMode ? 'guest' : supabaseConfigured ? 'client' : 'user')
   const [weeklyProgress, setWeeklyProgress] = useState<WeeklyProgress[]>([])
   const [lastSet, setLastSet] = useState<{ weight: number; reps: number } | null>(null)
   const [customExercises, setCustomExercises] = useState<ExerciseRecord[]>([])
   const [customExerciseFormOpen, setCustomExerciseFormOpen] = useState(false)
 
   const allExercises = useMemo(() => [...catalogue, ...customExercises], [customExercises])
+  const readOnlyRole = role === 'client' || role === 'guest'
   const visibleHistoryLogs = useMemo(() => {
     const since = Date.now() - historyPeriodDays * 86400000
     return historyLogs.filter((row) => row.exercise_id === historyExerciseId && new Date(row.performed_at).getTime() >= since)
@@ -103,7 +104,7 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    if (role === 'client') {
+    if (role === 'client' || role === 'guest') {
       setCustomExercises([])
       return
     }
@@ -118,7 +119,7 @@ export function App() {
   }, [notify, role])
 
   const loadTodayProgram = useCallback(async () => {
-    if (!supabase) return
+    if (!supabase || role === 'guest') return
     try {
       const linkId = (await supabase.rpc('app_current_link_id')).data
       if (!linkId) return
@@ -160,10 +161,10 @@ export function App() {
     } catch {
       setTodayExercises([])
     }
-  }, [])
+  }, [role])
 
   const loadTrainerClients = useCallback(async () => {
-    if (!supabase) return
+    if (!supabase || role === 'guest') return
     setClientsLoading(true)
     notify('')
     try {
@@ -190,17 +191,17 @@ export function App() {
     } finally {
       setClientsLoading(false)
     }
-  }, [])
+  }, [role])
 
   const loadHistory = useCallback(async () => {
-    if (!supabase) return
+    if (!supabase || role === 'guest') return
     const since = new Date(Date.now() - 90 * 86400000).toISOString()
     const { data } = await supabase.from('set_logs').select('exercise_id,weight_kg,reps,performed_at').gte('performed_at', since).order('performed_at', { ascending: true }).limit(500)
     if (data) setHistoryLogs(data)
-  }, [])
+  }, [role])
 
   const loadWeeklyProgress = useCallback(async () => {
-    if (!supabase) return
+    if (!supabase || role === 'guest') return
     const now = Date.now()
     const weeks = []
     for (let i = 3; i >= 0; i--) {
@@ -228,10 +229,10 @@ export function App() {
       }
     }
     setWeeklyProgress(weeks)
-  }, [historyExerciseId])
+  }, [historyExerciseId, role])
 
   const loadProgramForClient = useCallback(async (clientId: string | null) => {
-    if (!supabase) return
+    if (!supabase || role === 'guest') return
     setProgramLoading(true)
     setProgramLoadError(false)
     try {
@@ -279,9 +280,15 @@ export function App() {
     } finally {
       setProgramLoading(false)
     }
-  }, [programDay, removedProgramDays, notify])
+  }, [programDay, removedProgramDays, notify, role])
 
   useEffect(() => {
+    if (publicMode) {
+      setRole('guest')
+      setCustomExercises([])
+      setPending(0)
+      return
+    }
     metaGet<string>('access-role').then((value) => value && setRole(value as 'owner' | 'user' | 'client'))
     syncOutbox().then((result) => setPending(result.pending)).catch(() => undefined)
     pendingSetCount().then(setPending).catch(() => undefined)
@@ -292,7 +299,7 @@ export function App() {
     const online = () => { syncOutbox().then((result) => setPending(result.pending)); loadHistory() }
     window.addEventListener('online', online)
     return () => window.removeEventListener('online', online)
-  }, [loadHistory, loadTrainerClients, loadTodayProgram, loadWeeklyProgress])
+  }, [publicMode, loadHistory, loadTrainerClients, loadTodayProgram, loadWeeklyProgress])
 
   useEffect(() => {
     if (restSeconds <= 0) return
@@ -301,16 +308,16 @@ export function App() {
   }, [restSeconds > 0])
 
   useEffect(() => {
-    if (page !== 'program' || !supabase) return
+    if (page !== 'program' || !supabase || role === 'guest') return
     const channel = supabase.channel(`program-live-${selectedClientId ?? 'self'}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'program_items' }, () => notify(t('program.updatedLive')))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'set_logs' }, () => { loadHistory(); notify(t('program.clientSetLogged')) })
       .subscribe()
     return () => { if (supabase) supabase.removeChannel(channel) }
-  }, [page, selectedClientId, loadHistory, notify])
+  }, [page, selectedClientId, loadHistory, notify, role])
 
   useEffect(() => {
-    if (page !== 'program' || !supabase || programEditing) return
+    if (page !== 'program' || !supabase || programEditing || role === 'guest') return
     loadProgramForClient(role === 'client' ? null : selectedClientId)
   }, [page, role, selectedClientId, programDay, programEditing, loadProgramForClient])
 
@@ -324,12 +331,12 @@ export function App() {
   }, [page, programLoading, programLoadError, pendingProgramExercise])
 
   useEffect(() => {
-    if (page !== 'history' || !supabase) return
+    if (page !== 'history' || !supabase || role === 'guest') return
     const channel = supabase.channel(`history-live-${historyExerciseId}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'set_logs', filter: `exercise_id=eq.${historyExerciseId}` }, () => { loadHistory(); loadWeeklyProgress() })
       .subscribe()
     return () => { if (supabase) supabase.removeChannel(channel) }
-  }, [historyExerciseId, loadHistory, loadWeeklyProgress])
+  }, [historyExerciseId, loadHistory, loadWeeklyProgress, page, role])
 
   const openExercise = (exercise: { exerciseId: string; name: string; id?: string; sets?: number; reps?: number; weight?: number; completed?: boolean; sort_order?: number }) => {
     const record = allExercises.find((item) => item.id === exercise.exerciseId)
@@ -359,6 +366,7 @@ export function App() {
   }
 
   const startWorkout = useCallback(async () => {
+    if (role === 'guest') return
     const sessionId = await startWorkoutSession(programId ?? undefined)
     if (sessionId) {
       setWorkoutSessionId(sessionId)
@@ -368,7 +376,7 @@ export function App() {
       setWorkoutCompleted(false)
       notify(t('workout.started'))
     }
-  }, [notify])
+  }, [notify, programId, role])
 
   const finishWorkout = useCallback(async () => {
     if (workoutSessionId) {
@@ -387,6 +395,7 @@ export function App() {
   }
 
   const recordSet = useCallback(async (nextWeight = weight, nextReps = reps, exerciseId = selected?.exerciseId) => {
+    if (role === 'guest') return
     const sessionId = workoutSessionId ?? await getActiveWorkoutSession()
     if (!sessionId) {
       notify(t('workout.noSession'))
@@ -400,7 +409,7 @@ export function App() {
     const result = await syncOutbox().catch(() => ({ pending: 1, synced: 0 }))
     setPending(result.pending)
     notify(result.synced ? t('recording.synced') : t('recording.queuedOffline'))
-  }, [weight, reps, selected, workoutSessionId, notify])
+  }, [weight, reps, selected, workoutSessionId, notify, role])
 
   const copyInvite = async () => {
     if (!supabase) { notify(t('trainer.inviteNeedsBackend')); return }
@@ -443,8 +452,10 @@ export function App() {
       const normalized = text.toLocaleLowerCase('ru').replace(/ё/g, 'е')
       const probable = allExercises.find((exercise) => [exercise.name_ru, exercise.name_latin, ...exercise.aliases].some((value) => value.toLocaleLowerCase('ru').replace(/ё/g, 'е').includes(normalized))) ?? findExercise(text)
       if (probable) setAgentCard(buildAgentCard(probable))
-      else {
+      else if (role !== 'guest') {
         matchUnknownExercise(text).then((matched) => { if (matched) setAgentCard(matched) }).catch(() => undefined)
+      } else {
+        setChat((current) => [...current, { id: Date.now() + 2, from: 'agent', text: t('agent.notFound') }])
       }
       return
     }
@@ -453,6 +464,10 @@ export function App() {
     if (match) {
       setAgentCard(buildAgentCard(match))
       setChat((current) => [...current, { id: Date.now() + 2, from: 'agent', text: t('agent.cardReady') }])
+      return
+    }
+    if (role === 'guest') {
+      setChat((current) => [...current, { id: Date.now() + 3, from: 'agent', text: t('agent.notFound') }])
       return
     }
     try {
@@ -469,7 +484,7 @@ export function App() {
   }
 
   const addToProgram = (exercise: { id: string; name_ru: string; primary: string[]; synergists: string[]; antagonists: string[]; view: string; category: string }) => {
-    if (role === 'client') return
+    if (readOnlyRole) return
     const newRow: ProgramRow = {
       id: crypto.randomUUID(), exerciseId: exercise.id, name: exercise.name_ru, sets: 3, reps: 10, weight: 0, comment: t('program.commentText'),
     }
@@ -508,7 +523,7 @@ export function App() {
   }
 
   const saveProgram = async () => {
-    if (!supabase || role === 'client') return
+    if (!supabase || readOnlyRole) return
     try {
       const creatorLinkId = role === 'owner' || role === 'user' ? await metaGet<string>('access-link-id') : null
       const clientLinkId = selectedClientId ?? creatorLinkId
@@ -575,7 +590,7 @@ export function App() {
     setProgramEditing(false)
     setPendingProgramExercise(null)
     setProgramLoadError(false)
-    if (supabase) setProgramLoading(true)
+    if (supabase && role !== 'guest') setProgramLoading(true)
     go('program')
   }
 
@@ -714,9 +729,9 @@ export function App() {
             </section>
             <div className="button-pair bottom-actions">
               <button className="button button--light" onClick={() => go('agent')}>{t('common.askAgent')}</button>
-              {role !== 'client' && <button className="button button--dark" onClick={() => selectedRecord && addToProgram(selectedRecord)}>{t('common.addToProgram')}</button>}
+              {!readOnlyRole && <button className="button button--dark" onClick={() => selectedRecord && addToProgram(selectedRecord)}>{t('common.addToProgram')}</button>}
             </div>
-            <button className="button button--dark button--wide detail-record" onClick={() => openRecording(selected)}>{t('common.recordSet')}</button>
+            {role !== 'guest' && <button className="button button--dark button--wide detail-record" onClick={() => openRecording(selected)}>{t('common.recordSet')}</button>}
           </>
         )}
 
@@ -754,7 +769,7 @@ export function App() {
                 <div className="search-result-top"><div className="search-result-title"><h2>{exercise.name_ru}</h2><div className="chips"><span>{t('exercise.primary')}: {primary[0] ?? t('exercise.muscles')}</span><span>{t('search.strength')}</span></div></div></div>
                 <ExerciseVisual exercise={exercise} compact />
                 <p className="result-description"><strong>{t('exercise.primary')}:</strong> {primary.join(', ') || t('exercise.noMuscles')}<br /><strong>{t('exercise.synergists')}:</strong> {getMuscleNames(card.synergists).join(', ') || t('exercise.noMuscles')}<br /><strong>{t('exercise.antagonists')}:</strong> {getMuscleNames(card.antagonists).join(', ') || t('exercise.noMuscles')}</p>
-                <div className="button-pair"><button className="button button--dark" onClick={() => openExercise({ exerciseId: exercise.id, name: exercise.name_ru })}>{t('common.muscleScheme')}</button>{role !== 'client' && <button className="button button--light" onClick={() => addToProgram(exercise)}>{t('common.addToProgram')}</button>}</div>
+                <div className="button-pair"><button className="button button--dark" onClick={() => openExercise({ exerciseId: exercise.id, name: exercise.name_ru })}>{t('common.muscleScheme')}</button>{!readOnlyRole && <button className="button button--light" onClick={() => addToProgram(exercise)}>{t('common.addToProgram')}</button>}</div>
               </section>
             })}
           </>
@@ -814,7 +829,7 @@ export function App() {
 
         {page === 'program' && (
           <>
-            <PageBack onClick={() => role === 'client' ? go('today') : go('trainer')} title={t('program.title')} subtitle={t('program.clientProgramHint')} />
+            <PageBack onClick={() => readOnlyRole ? go('today') : go('trainer')} title={t('program.title')} subtitle={t('program.clientProgramHint')} />
             {programLoading ? (
               <div className="surface empty-state" role="status">{t('program.loading')}</div>
             ) : programLoadError ? (
@@ -824,9 +839,9 @@ export function App() {
               </section>
             ) : !programId && !programEditing ? (
               <section className="surface empty-state program-empty">
-                <h2>{role === 'client' ? t('common.noProgram') : t('program.noProgramTitle')}</h2>
-                <p>{role === 'client' ? t('program.clientNoProgramHint') : t('program.noProgramHint')}</p>
-                {role !== 'client' && <button className="button button--dark" onClick={beginProgramCreation}>{t('program.startCreating')}</button>}
+                <h2>{role === 'guest' ? t('program.publicNoProgramTitle') : role === 'client' ? t('common.noProgram') : t('program.noProgramTitle')}</h2>
+                <p>{role === 'guest' ? t('program.publicNoProgramHint') : role === 'client' ? t('program.clientNoProgramHint') : t('program.noProgramHint')}</p>
+                {!readOnlyRole && <button className="button button--dark" onClick={beginProgramCreation}>{t('program.startCreating')}</button>}
               </section>
             ) : (
               <>
@@ -836,7 +851,7 @@ export function App() {
                   onSelect={setProgramDay}
                   onAdd={addProgramDay}
                   onRemove={removeProgramDay}
-                  canManage={role !== 'client'}
+                  canManage={!readOnlyRole}
                 />
                 <div className="program-day-title">{getProgramDayTitle(programDay)}</div>
                 <section className="surface program-table">
@@ -844,7 +859,7 @@ export function App() {
                   {programRows.map((item) => <div className="program-table-row" key={item.id}>
                     <strong>{item.name}</strong>
                     <span>{item.sets} × {item.reps} · {item.weight} {t('common.kg')}</span>
-                    {role === 'client' ? (
+                    {readOnlyRole ? (
                       <p className="program-comment program-comment--readonly">{item.comment || t('program.readOnly')}</p>
                     ) : (
                       <>
@@ -852,11 +867,11 @@ export function App() {
                         <input className="program-comment" value={item.comment} aria-label={t('program.comment')} onChange={(event) => setProgramRows((rows) => rows.map((row) => row.id === item.id ? { ...row, comment: event.target.value } : row))} />
                       </>
                     )}
-                    {role === 'client' ? <button className="button button--dark button--wide client-set-button" onClick={() => recordSet(item.weight, item.reps, item.exerciseId)}>{t('common.recordSet')}</button> : <button className="remove-item" onClick={() => setProgramRows((rows) => rows.filter((row) => row.id !== item.id))}>{t('common.remove')}</button>}
+                    {role === 'client' ? <button className="button button--dark button--wide client-set-button" onClick={() => recordSet(item.weight, item.reps, item.exerciseId)}>{t('common.recordSet')}</button> : role === 'guest' ? null : <button className="remove-item" onClick={() => setProgramRows((rows) => rows.filter((row) => row.id !== item.id))}>{t('common.remove')}</button>}
                   </div>)}
-                  {role !== 'client' && <button className="add-exercise-row" onClick={() => { setProgramEditing(true); setQuery(''); setPage('search') }}><Icon name="plus" size={17} /> {t('common.addToProgram')}</button>}
+                  {!readOnlyRole && <button className="add-exercise-row" onClick={() => { setProgramEditing(true); setQuery(''); setPage('search') }}><Icon name="plus" size={17} /> {t('common.addToProgram')}</button>}
                 </section>
-                {role !== 'client' && <button className="button button--dark button--wide" onClick={saveProgram}>{t('common.save')}</button>}
+                {!readOnlyRole && <button className="button button--dark button--wide" onClick={saveProgram}>{t('common.save')}</button>}
                 <p className="muted agent-disclaimer">{t('program.liveNotice')}</p>
               </>
             )}

@@ -5,6 +5,10 @@ import { t } from '../i18n'
 export type AccessResult = { role: 'owner' | 'user' | 'client'; accessLinkId: string; paidUntil: string | null }
 export type GateState = { status: 'loading' | 'demo' | 'active' | 'closed'; role?: AccessResult['role']; message?: string }
 
+export function shouldShowPublicApp(status: GateState['status'], ownerRoute: boolean, redeemError: boolean): boolean {
+  return status === 'closed' && !ownerRoute && !redeemError
+}
+
 export async function redeemCurrentLink(token: string): Promise<AccessResult> {
   if (!supabase) throw new Error(t('access.backendMissing'))
   const { data, error } = await supabase.functions.invoke('redeem-link', { body: { token } })
