@@ -130,8 +130,11 @@ create index if not exists program_invites_token_idx on public.program_invites(t
 create index if not exists program_invites_program_idx on public.program_invites(program_id);
 create index if not exists program_invites_client_idx on public.program_invites(client_link_id);
 
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+
 create or replace function public.sha256_hex(text)
-returns text language sql immutable strict set search_path = public as $$
+returns text language sql immutable strict set search_path = public, extensions as $$
   select encode(digest($1, 'sha256'), 'hex');
 $$;
 
