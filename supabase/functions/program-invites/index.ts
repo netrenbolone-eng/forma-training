@@ -58,7 +58,10 @@ Deno.serve(async (req) => {
       }).select('id, expires_at').single()
       if (error || !invite) return jsonResponse({ error: 'INVITE_CREATE_FAILED' }, 500)
 
-      await logAdminAction(admin, session.userId, 'PROGRAM_INVITE_CREATE', clientLinkId ? (await admin.from('access_links').select('user_id').eq('id', clientLinkId).maybeSingle()).data?.user_id ?? null, {
+      const { data: clientUser } = clientLinkId
+        ? await admin.from('access_links').select('user_id').eq('id', clientLinkId).maybeSingle()
+        : { data: null }
+      await logAdminAction(admin, session.userId, 'PROGRAM_INVITE_CREATE', clientUser?.user_id ?? null, {
         invite_id: invite.id,
         program_id: body.programId,
         email: body.email ?? null,
