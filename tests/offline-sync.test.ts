@@ -7,15 +7,18 @@ vi.mock('../src/lib/idb', () => ({
   addOutbox: vi.fn(async (record: { id: string; kind: string; payload: unknown; created_at: string }) => {
     queue.push(record)
   }),
+  getStoredActiveWorkoutSession: vi.fn(async () => null),
   listOutbox: vi.fn(async () => [...queue]),
   removeOutbox: vi.fn(async (id: string) => {
     queue = queue.filter((record) => record.id !== id)
   }),
+  saveActiveWorkoutSession: vi.fn(),
 }))
 
 const upsertMock = vi.fn()
 vi.mock('../src/lib/supabase', () => ({
   supabase: {
+    rpc: vi.fn(async () => ({ data: null, error: null })),
     from: vi.fn(() => ({ upsert: upsertMock })),
   },
 }))

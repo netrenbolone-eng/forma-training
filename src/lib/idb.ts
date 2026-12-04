@@ -52,7 +52,7 @@ export async function metaRemove(key: string): Promise<void> {
   })
 }
 
-export interface OutboxRecordV2 {
+export interface SetLogOutboxRecord {
   id: string
   kind: 'set-log'
   payload: {
@@ -74,27 +74,29 @@ export interface OutboxRecordV2 {
   created_at: string
 }
 
-export async function addOutbox(record: {
+export interface WorkoutStartOutboxRecord {
   id: string
-  kind: 'set-log'
+  kind: 'workout-start'
   payload: {
-    event_id: string
-    exercise_id: string
-    weight_kg: number
-    reps: number
-    performed_at: string
-    session_id?: string
-    source: 'manual' | 'voice' | 'offline-sync'
-    note?: string
-    rpe?: number
-    rir?: number
+    session_id: string
+    program_id?: string
+    program_type?: 'own' | 'coach'
     program_version_id?: string
-    planned_weight_kg?: number
-    planned_reps?: number
-    planned_sets?: number
+    started_at: string
   }
   created_at: string
-}): Promise<void> {
+}
+
+export interface WorkoutFinishOutboxRecord {
+  id: string
+  kind: 'workout-finish'
+  payload: { session_id: string; finished_at: string }
+  created_at: string
+}
+
+export type OutboxRecord = SetLogOutboxRecord | WorkoutStartOutboxRecord | WorkoutFinishOutboxRecord
+
+export async function addOutbox(record: OutboxRecord): Promise<void> {
   const db = await openDb()
   return new Promise((resolve, reject) => {
     const tx = db.transaction('outbox', 'readwrite')
@@ -104,47 +106,30 @@ export async function addOutbox(record: {
   })
 }
 
-export async function listOutbox(): Promise<Array<{
-  id: string
-  kind: 'set-log'
-  payload: {
-    event_id: string
-    exercise_id: string
-    weight_kg: number
-    reps: number
-    performed_at: string
-    session_id?: string
-    source: 'manual' | 'voice' | 'offline-sync'
-    note?: string
-    rpe?: number
-    rir?: number
-    program_version_id?: string
-    planned_weight_kg?: number
-    planned_reps?: number
-    planned_sets?: number
-  }
-  created_at: string
-}>> {
+export async function listOutbox(): Promise<OutboxRecord[]> {
   const db = await openDb()
   return new Promise((resolve, reject) => {
     const request = db.transaction('outbox', 'readonly').objectStore('outbox').getAll()
-    request.onsuccess = () => resolve(request.result as Array<{
-      id: string
-      kind: 'set-log'
-      payload: {
-        event_id: string
-        exercise_id: string
-        weight_kg: number
-        reps: number
-        performed_at: string
-        session_id?: string
-        source: 'manual' | 'voice' | 'offline-sync'
-        note?: string
-      }
-      created_at: string
-    }>)
+    request.onsuccess = () => resolve(request.result as OutboxRecord[])
     request.onerror = () => reject(request.error)
   })
+}
+
+export type ActiveWorkoutSession = { id: string; startedAt: string }
+
+export async function saveActiveWorkoutSession(sessionId: string | null, startedAt?: string): Promise<void> {
+  if (sessionId) {
+    await metaSet('active-workout-session', { id: sessionId, startedAt: startedAt ?? new Date().toISOString() } satisfies ActiveWorkoutSession)
+    return
+  }
+  await metaRemove('active-workout-session')
+}
+
+export async function getStoredActiveWorkoutSession(): Promise<ActiveWorkoutSession | null> {
+  const stored = await metaGet<string | ActiveWorkoutSession>('active-workout-session')
+  if (!stored) return null
+  if (typeof stored === 'string') return { id: stored, startedAt: new Date().toISOString() }
+  return stored
 }
 
 export async function removeOutbox(id: string): Promise<void> {
@@ -166,4 +151,4 @@ export async function getOrCreateDeviceToken(): Promise<string> {
   return token
 }
 
-export type OfflineCheck = { checkedAt: number; role?: string; accessLinkId?: string }
+export type OfflineCheck = { checkedAt: number; role?: string; accessLinkId?: string; paidUntil?: string | null; trialUntil?: string | null }

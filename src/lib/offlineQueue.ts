@@ -1,4 +1,4 @@
-import { addOutbox, listOutbox, removeOutbox } from './idb'
+import { addOutbox, getStoredActiveWorkoutSession, listOutbox, removeOutbox, saveActiveWorkoutSession, type OutboxRecord } from './idb'
 import { supabase } from './supabase'
 
 export interface SetLogInput {
@@ -21,32 +21,9 @@ export interface WorkoutSessionContext {
   programVersionId?: string
 }
 
-export interface OutboxItem {
-  id: string
-  kind: 'set-log'
-  created_at: string
-  payload: {
-    event_id: string
-    exercise_id: string
-    weight_kg: number
-    reps: number
-    performed_at: string
-    session_id?: string
-    source: 'manual' | 'voice' | 'offline-sync'
-    note?: string
-    rpe?: number
-    rir?: number
-    program_version_id?: string
-    planned_weight_kg?: number
-    planned_reps?: number
-    planned_sets?: number
-  }
-}
-
 export async function enqueueSet(input: SetLogInput): Promise<string> {
   const eventId = crypto.randomUUID()
-  const workoutSessionId = input.workoutSessionId ?? (await getCurrentWorkoutSessionId())
-  
+  const workoutSessionId = input.workoutSessionId ?? await getActiveWorkoutSession()
   await addOutbox({
     id: crypto.randomUUID(),
     kind: 'set-log',
@@ -71,105 +48,112 @@ export async function enqueueSet(input: SetLogInput): Promise<string> {
   return eventId
 }
 
-async function getCurrentWorkoutSessionId(): Promise<string | undefined> {
-  if (!supabase) return undefined
-  try {
-    const { data: session } = await supabase.auth.getSession()
-    if (!session.session) return undefined
-    
-    const { data } = await supabase
-      .from('workout_sessions')
-      .select('id')
-      .eq('client_link_id', (await supabase.rpc('app_current_link_id')).data)
-      .is('finished_at', null)
-      .order('started_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-    
-    return data?.id
-  } catch {
-    return undefined
+export async function startWorkoutSession(programId?: string, context: WorkoutSessionContext = {}): Promise<string> {
+  const sessionId = crypto.randomUUID()
+  const startedAt = new Date().toISOString()
+  const record: OutboxRecord = {
+    id: crypto.randomUUID(),
+    kind: 'workout-start',
+    created_at: startedAt,
+    payload: {
+      session_id: sessionId,
+      ...(programId ? { program_id: programId } : {}),
+      ...(context.programType ? { program_type: context.programType } : {}),
+      ...(context.programVersionId ? { program_version_id: context.programVersionId } : {}),
+      started_at: startedAt,
+    },
   }
-}
 
-export async function startWorkoutSession(programId?: string, context: WorkoutSessionContext = {}): Promise<string | undefined> {
-  if (!supabase) return undefined
+  if (!supabase || !navigator.onLine) {
+    await addOutbox(record)
+    await saveActiveWorkoutSession(sessionId, startedAt)
+    return sessionId
+  }
+
   try {
-    const { data: session } = await supabase.auth.getSession()
-    if (!session.session) return undefined
-
-    const linkId = (await supabase.rpc('app_current_link_id')).data
-    const { data, error } = await supabase
-      .from('workout_sessions')
-      .insert({
-        client_link_id: linkId,
-        program_id: programId,
-        program_type: context.programType,
-        program_version_id: context.programVersionId,
-        started_at: new Date().toISOString(),
-      })
-      .select('id')
-      .single()
-
+    const { data: auth } = await supabase.auth.getSession()
+    if (!auth.session) throw new Error('Для начала тренировки необходимо войти по ссылке или начать пробный период.')
+    const { data: linkId, error: linkError } = await supabase.rpc('app_current_link_id')
+    if (linkError) throw linkError
+    if (typeof linkId !== 'string') throw new Error('Не найдена активная ссылка доступа.')
+    const { error } = await supabase.from('workout_sessions').insert({
+      id: sessionId,
+      client_link_id: linkId,
+      program_id: programId ?? null,
+      program_type: context.programType,
+      program_version_id: context.programVersionId,
+      started_at: startedAt,
+    })
     if (error) throw error
-    return data.id
-  } catch {
-    return undefined
+  } catch (error) {
+    if (!isNetworkError(error)) throw error
+    await addOutbox(record)
   }
+  await saveActiveWorkoutSession(sessionId, startedAt)
+  return sessionId
 }
 
 export async function finishWorkoutSession(sessionId: string): Promise<void> {
-  if (!supabase) return
-  try {
-    await supabase
-      .from('workout_sessions')
-      .update({ finished_at: new Date().toISOString() })
-      .eq('id', sessionId)
-  } catch {
-    // Ignore errors
+  const finishedAt = new Date().toISOString()
+  if (!supabase || !navigator.onLine) {
+    await addFinishRecord(sessionId, finishedAt)
+    await saveActiveWorkoutSession(null)
+    return
   }
+
+  const { error } = await supabase
+    .from('workout_sessions')
+    .update({ finished_at: finishedAt })
+    .eq('id', sessionId)
+  if (error) {
+    if (!isNetworkError(error)) throw error
+    await addFinishRecord(sessionId, finishedAt)
+  }
+  await saveActiveWorkoutSession(null)
 }
 
 export async function getActiveWorkoutSession(): Promise<string | undefined> {
-  if (!supabase) return undefined
-  try {
-    const linkId = (await supabase.rpc('app_current_link_id')).data
-    if (!linkId) return undefined
+  const localSession = await getStoredActiveWorkoutSession()
+  if (localSession) return localSession.id
+  if (!supabase || !navigator.onLine) return undefined
 
-    const { data } = await supabase
-      .from('workout_sessions')
-      .select('id')
-      .eq('client_link_id', linkId)
-      .is('finished_at', null)
-      .order('started_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-
-    return data?.id
-  } catch {
-    return undefined
+  const { data: linkId, error: linkError } = await supabase.rpc('app_current_link_id')
+  if (linkError || !linkId) return undefined
+  const { data, error } = await supabase
+    .from('workout_sessions')
+    .select('id,started_at')
+    .eq('client_link_id', linkId)
+    .is('finished_at', null)
+    .order('started_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  if (error) {
+    if (isNetworkError(error)) return undefined
+    throw error
   }
+  if (data?.id) await saveActiveWorkoutSession(data.id, data.started_at)
+  return data?.id
+}
+
+export async function getActiveWorkoutDetails() {
+  const sessionId = await getActiveWorkoutSession()
+  if (!sessionId) return null
+  const stored = await getStoredActiveWorkoutSession()
+  return stored?.id === sessionId ? stored : null
 }
 
 export async function syncOutbox(): Promise<{ synced: number; pending: number }> {
-  const records = await listOutbox()
+  const records = (await listOutbox()).sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''))
   if (!supabase || !navigator.onLine || records.length === 0) {
     return { synced: 0, pending: records.length }
   }
 
   for (const item of records) {
     try {
-      const { error } = await supabase.from('set_logs').upsert(item.payload, {
-        onConflict: 'event_id',
-        ignoreDuplicates: true,
-      })
-      if (error) {
-        // Other errors - keep in queue for retry
-        continue
-      }
+      const { error } = await syncRecord(item)
+      if (error) continue
       await removeOutbox(item.id)
     } catch {
-      // Network error - keep in queue, don't delete local data
       continue
     }
   }
@@ -180,4 +164,45 @@ export async function syncOutbox(): Promise<{ synced: number; pending: number }>
 
 export async function pendingSetCount(): Promise<number> {
   return (await listOutbox()).length
+}
+
+async function syncRecord(item: OutboxRecord) {
+  if (!supabase) return { error: new Error('Supabase is not configured') }
+  if (item.kind === 'set-log') {
+    return supabase.from('set_logs').upsert(item.payload, {
+      onConflict: 'event_id',
+      ignoreDuplicates: true,
+    })
+  }
+  if (item.kind === 'workout-start') {
+    const { data: linkId, error: linkError } = await supabase.rpc('app_current_link_id')
+    if (linkError || !linkId) return { error: linkError ?? new Error('No active access link') }
+    return supabase.from('workout_sessions').upsert({
+      id: item.payload.session_id,
+      client_link_id: linkId,
+      program_id: item.payload.program_id ?? null,
+      program_type: item.payload.program_type,
+      program_version_id: item.payload.program_version_id,
+      started_at: item.payload.started_at,
+    }, { onConflict: 'id', ignoreDuplicates: true })
+  }
+  const { data, error } = await supabase.from('workout_sessions')
+    .update({ finished_at: item.payload.finished_at })
+    .eq('id', item.payload.session_id)
+    .select('id')
+    .maybeSingle()
+  return { error: error ?? (!data ? new Error('Workout session is not synced yet') : null) }
+}
+
+async function addFinishRecord(sessionId: string, finishedAt: string): Promise<void> {
+  await addOutbox({
+    id: crypto.randomUUID(),
+    kind: 'workout-finish',
+    created_at: finishedAt,
+    payload: { session_id: sessionId, finished_at: finishedAt },
+  })
+}
+
+function isNetworkError(error: unknown): boolean {
+  return !navigator.onLine || error instanceof TypeError || (error instanceof Error && /network|fetch|failed to fetch|load failed/i.test(error.message))
 }

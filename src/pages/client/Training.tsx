@@ -328,7 +328,7 @@ export function TrainingPage({ go }: PageProps) {
                   <span className="exercise-index">{String(index + 1).padStart(2, '0')}</span>
                   <div>
                     <strong>{exercise.name}</strong>
-                    <span className="muted">{exercise.sets} × {exercise.reps} · {exercise.weight > 0 ? `${exercise.weight} {t('common.kg')}` : t('today.weight')}</span>
+                    <span className="muted">{exercise.sets} × {exercise.reps} · {exercise.weight > 0 ? `${exercise.weight} ${t('common.kg')}` : t('today.weight')}</span>
                     {exercise.programType === 'coach' && exercise.coachName && <span className="coach-tag">{t('training.coachLabel', { name: exercise.coachName })}</span>}
                   </div>
                 </div>

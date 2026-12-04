@@ -65,7 +65,7 @@ export function OwnerAdmin() {
   const [loading, setLoading] = useState(true)
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
   const [resetTarget, setResetTarget] = useState<string | null>(null)
-  const [confirm, setConfirm] = useState<{ kind: ConfirmKind; id: string; target: string } | null>(null)
+  const [confirm, setConfirm] = useState<{ kind: ConfirmKind; id: string; target: string; targetPaidUntil?: string; targetDeviceLimit?: number } | null>(null)
   const { token: turnstileToken, expired: turnstileExpired, reset: resetTurnstile, onVerify, onExpire, onError } = useTurnstile()
 
   const load = useCallback(async () => {
@@ -119,7 +119,7 @@ export function OwnerAdmin() {
   const changeStatus = async (id: string, active: boolean) => {
     if (!supabase) return
     const link = links.find((item) => item.id === id)
-    const target = link ? `${t(`admin.role_${link.role}`)} #{id.slice(0, 6)}` : id
+    const target = link ? `${t(`admin.role_${link.role}`)} #${id.slice(0, 6)}` : id
     setConfirm({ kind: active ? 'disable' : 'enable', id, target })
   }
 
@@ -140,21 +140,24 @@ export function OwnerAdmin() {
   const extend = async (id: string) => {
     if (!supabase) return
     const link = links.find((item) => item.id === id)
-    const target = link ? `${t(`admin.role_${link.role}`)} #{id.slice(0, 6)}` : id
-    setConfirm({ kind: 'extend', id, target })
+    const target = link ? `${t(`admin.role_${link.role}`)} #${id.slice(0, 6)}` : id
+    const currentExpiry = link?.paid_until ? new Date(link.paid_until).getTime() : Date.now()
+    const targetPaidUntil = new Date(Math.max(Date.now(), currentExpiry) + 30 * 86400000).toISOString().slice(0, 10)
+    setConfirm({ kind: 'extend', id, target, targetPaidUntil, targetDeviceLimit: link?.device_limit ?? deviceLimit })
   }
 
   const confirmExtend = async () => {
     if (!confirm || !supabase) return
-    const { id } = confirm
+    const { id, targetPaidUntil, targetDeviceLimit } = confirm
+    if (!targetPaidUntil || !targetDeviceLimit) return
     setBusy(true)
     setNotice('')
-    const { error } = await supabase.functions.invoke('set-link-status', { body: { linkId: id, paidUntil, deviceLimit } })
+    const { error } = await supabase.functions.invoke('set-link-status', { body: { linkId: id, paidUntil: targetPaidUntil, deviceLimit: targetDeviceLimit } })
     setBusy(false)
     setConfirm(null)
     resetTurnstile()
     if (error) { setNotice(fnErrorText(error, t)); return }
-    setNoticeWithReset(t('admin.linkExtended', { date: new Date(paidUntil).toLocaleDateString('ru-RU'), limit: deviceLimit }))
+    setNoticeWithReset(t('admin.linkExtended', { date: new Date(targetPaidUntil).toLocaleDateString('ru-RU'), limit: targetDeviceLimit }))
     await load()
   }
 
@@ -265,7 +268,7 @@ export function OwnerAdmin() {
           <div className="modal-overlay" onClick={() => setConfirm(null)}>
             <div className="modal" onClick={(e) => e.stopPropagation()}>
               <h3>{confirm.kind === 'extend' ? t('admin.confirmExtend') : confirm.kind === 'disable' ? t('admin.confirmDisable') : t('admin.confirmEnable')}</h3>
-              <p className="muted">{t(confirm.kind === 'extend' ? 'admin.confirmExtend' : confirm.kind === 'disable' ? 'admin.confirmDisable' : 'admin.confirmEnable', { target: confirm.target, date: new Date(paidUntil).toLocaleDateString('ru-RU'), limit: deviceLimit })}</p>
+              <p className="muted">{t(confirm.kind === 'extend' ? 'admin.confirmExtend' : confirm.kind === 'disable' ? 'admin.confirmDisable' : 'admin.confirmEnable', { target: confirm.target, date: new Date(confirm.targetPaidUntil ?? paidUntil).toLocaleDateString('ru-RU'), limit: confirm.targetDeviceLimit ?? deviceLimit })}</p>
               <div className="modal-actions">
                 <button className="button button--light" onClick={() => setConfirm(null)}>{t('common.cancel')}</button>
                 <button className="button button--dark" onClick={() => { if (confirm.kind === 'extend') void confirmExtend(); else void confirmChangeStatus() }} disabled={busy}>{busy ? t('common.loading') : t('common.confirm')}</button>

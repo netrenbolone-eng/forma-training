@@ -1,4 +1,4 @@
-const CACHE_NAME = 'forma-shell-v1'
+const CACHE_NAME = 'gymcore-shell-v2'
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon.svg']
 
 self.addEventListener('install', (event) => {

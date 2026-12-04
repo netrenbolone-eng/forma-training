@@ -1,7 +1,7 @@
 import { z } from 'https://esm.sh/zod@3.25.76'
 import { adminClient, jsonResponse, preflight, requireAppSession, sha256 } from '../_shared/auth.ts'
 
-const ProviderChoice = z.object({ exerciseId: z.string().min(3).max(24) }).strict()
+const ProviderChoice = z.object({ exerciseId: z.string().min(3).max(64) }).strict()
 
 type ExerciseRow = {
   id: string
@@ -75,6 +75,7 @@ async function chooseWithGemini(query: string, candidates: ExerciseRow[]) {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: { responseMimeType: 'application/json', responseSchema: { type: 'OBJECT', properties: { exerciseId: { type: 'STRING', enum: ids } }, required: ['exerciseId'] } },
     }),
+    signal: AbortSignal.timeout(12_000),
   })
   if (!response.ok) throw new Error(`GEMINI_HTTP_${response.status}`)
   const payload = await response.json()
@@ -98,6 +99,7 @@ async function chooseWithGroq(query: string, candidates: ExerciseRow[]) {
         { role: 'user', content: query },
       ],
     }),
+    signal: AbortSignal.timeout(12_000),
   })
   if (!response.ok) throw new Error(`GROQ_HTTP_${response.status}`)
   const payload = await response.json()

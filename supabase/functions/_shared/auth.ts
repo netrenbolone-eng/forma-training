@@ -72,7 +72,7 @@ export async function requireRole(req: Request, allowed: ('owner'|'user'|'client
 
 export async function requireAppSession(req: Request, admin = adminClient()): Promise<AppSession> {
   const user = await getBearerUser(req, admin)
-  const { data: session, error } = await admin.from('app_sessions').select('access_link_id,device_id').eq('user_id', user.id).maybeSingle()
+  const { data: session, error } = await admin.from('app_sessions').select('access_link_id,device_id').eq('user_id', user.id).eq('is_active', true).order('last_seen_at', { ascending: false }).limit(1).maybeSingle()
   if (error || !session) throw new Error('APP_SESSION_MISSING')
   const { data: ownLink, error: linkError } = await admin.from('access_links').select('id,role,owner_id,active,paid_until,device_limit').eq('id', session.access_link_id).single()
   if (linkError || !ownLink) throw new Error('LINK_MISSING')
@@ -111,6 +111,7 @@ export async function verifyTurnstile(token: string): Promise<boolean> {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ secret, response: token }),
+      signal: AbortSignal.timeout(8000),
     })
     const result = await response.json()
     return result.success === true

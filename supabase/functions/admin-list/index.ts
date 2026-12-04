@@ -29,9 +29,8 @@ Deno.serve(async (req) => {
     const userIdRows = rows.filter((row) => row.user_id).map((row) => row.user_id)
     let emails: Record<string, string> = {}
     if (userIdRows.length) {
-      const { data: authUsers } = await admin.auth.admin.listUsers()
-      const filtered = (authUsers?.users ?? []).filter((u) => userIdRows.includes(u.id))
-      emails = Object.fromEntries(filtered.map((u) => [u.id, u.email ?? '']))
+      const users = await Promise.all([...new Set(userIdRows)].map((id) => admin.auth.admin.getUserById(String(id))))
+      emails = Object.fromEntries(users.flatMap(({ data, error }) => data.user && !error ? [[data.user.id, data.user.email ?? '']] : []))
     }
     const enriched = rows.map((row) => ({ ...row, email: emails[String(row.user_id)] ?? '' }))
     return jsonResponse({ links: await withDeviceInfo(admin, enriched) })

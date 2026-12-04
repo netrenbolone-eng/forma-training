@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Icon } from './components/Icons'
 import { BrandLockup } from './components/BrandLockup'
 import { AtlasAttribution } from './components/AtlasAttribution'
@@ -9,13 +9,15 @@ import attribution from './anatomy/ATTRIBUTION.json'
 import catalogue from './data/exercises.json'
 import { t } from './i18n'
 import { buildAgentCard, findExercise, getMuscleDetails, getMuscleNames, matchUnknownExercise, type AgentCard, type ExerciseRecord } from './lib/agent'
-import { enqueueSet, startWorkoutSession, finishWorkoutSession, getActiveWorkoutSession, syncOutbox, pendingSetCount } from './lib/offlineQueue'
+import { enqueueSet, startWorkoutSession, finishWorkoutSession, getActiveWorkoutSession, getActiveWorkoutDetails, syncOutbox, pendingSetCount } from './lib/offlineQueue'
 import { supabase, supabaseConfigured } from './lib/supabase'
 import { fnErrorText } from './lib/fn'
 import { metaGet } from './lib/idb'
 import { getProgramDayTitle, MAX_PROGRAM_DAYS } from './lib/programDays'
 import { loadCustomExercises } from './lib/customExercises'
 import { buildHistoryPoints } from './lib/history'
+import { Turnstile, useTurnstile } from './components/Turnstile'
+import { MONTHLY_PRICE_RUB, trialDaysRemaining } from './lib/subscription'
 
 const Atlas3D = lazy(() => import('./components/Atlas3D').then((module) => ({ default: module.Atlas3D })))
 
@@ -27,7 +29,7 @@ type TodayExercise = { id: string; exerciseId: string; name: string; sets: numbe
 type HistoryLog = { exercise_id: string; weight_kg: number; reps: number; performed_at: string }
 type WeeklyProgress = { week: string; volume: number; sets: number; exercises: number }
 
-export function App({ publicMode = false }: { publicMode?: boolean }) {
+export function App({ publicMode = false, trialUntil }: { publicMode?: boolean; trialUntil?: string }) {
   const [page, setPage] = useState<Page>('today')
   const [todayExercises, setTodayExercises] = useState<TodayExercise[]>([])
   const [selected, setSelected] = useState<TodayExercise | null>(null)
@@ -40,6 +42,7 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
   const [chat, setChat] = useState<ChatMessage[]>([{ id: 1, from: 'agent', text: t('agent.welcome') }])
   const [agentCard, setAgentCard] = useState<AgentCard | null>(null)
   const [toast, setToast] = useState('')
+  const toastTimer = useRef<number | null>(null)
   const [pending, setPending] = useState(0)
   const [programDay, setProgramDay] = useState(0)
   const [programDays, setProgramDays] = useState<number[]>([0])
@@ -62,12 +65,14 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
   const [workoutSessionId, setWorkoutSessionId] = useState<string | null>(null)
   const [workoutStarted, setWorkoutStarted] = useState(false)
   const [workoutStartTime, setWorkoutStartTime] = useState<string | null>(null)
+  const [clockNow, setClockNow] = useState(Date.now())
   const [workoutCompleted, setWorkoutCompleted] = useState(false)
   const [role, setRole] = useState<'owner' | 'user' | 'client' | 'guest'>(publicMode ? 'guest' : supabaseConfigured ? 'client' : 'user')
   const [weeklyProgress, setWeeklyProgress] = useState<WeeklyProgress[]>([])
   const [lastSet, setLastSet] = useState<{ weight: number; reps: number } | null>(null)
   const [customExercises, setCustomExercises] = useState<ExerciseRecord[]>([])
   const [customExerciseFormOpen, setCustomExerciseFormOpen] = useState(false)
+  const { token: inviteTurnstileToken, expired: inviteTurnstileExpired, reset: resetInviteTurnstile, onVerify: onInviteTurnstileVerify, onExpire: onInviteTurnstileExpire, onError: onInviteTurnstileError } = useTurnstile()
 
   const allExercises = useMemo(() => [...catalogue, ...customExercises], [customExercises])
   const readOnlyRole = role === 'client' || role === 'guest'
@@ -100,11 +105,19 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
 
   const notify = useCallback((message: string) => {
     setToast(message)
-    window.setTimeout(() => setToast(''), 2600)
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => {
+      setToast('')
+      toastTimer.current = null
+    }, 2600)
+  }, [])
+
+  useEffect(() => () => {
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current)
   }, [])
 
   useEffect(() => {
-    if (role === 'client' || role === 'guest') {
+    if (role === 'guest') {
       setCustomExercises([])
       return
     }
@@ -137,8 +150,8 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
         return
       }
 
-      const dayIndex = new Date().getDay() % 3
-      const day = (program.program_days ?? []).find((d: { day_index: number }) => d.day_index === dayIndex % 3) ?? (program.program_days ?? [])[0]
+      const dayIndex = new Date().getDay()
+      const day = (program.program_days ?? []).find((d: { day_index: number }) => d.day_index === dayIndex) ?? (program.program_days ?? [])[0]
       
       if (!day) {
         setTodayExercises([])
@@ -148,7 +161,7 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
       const exercises = (day.program_items ?? []).map((item: Record<string, unknown>, index: number) => ({
         id: String(item.id),
         exerciseId: String(item.exercise_id),
-        name: String(((item.exercise as Array<{ name_ru?: string }> | null | undefined)?.[0]?.name_ru) ?? item.exercise_id),
+        name: String(((item.exercise as { name_ru?: string } | null | undefined)?.name_ru) ?? item.exercise_id),
         sets: Number(item.sets),
         reps: Number(item.reps),
         weight: Number(item.target_weight_kg),
@@ -200,36 +213,27 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
     if (data) setHistoryLogs(data)
   }, [role])
 
-  const loadWeeklyProgress = useCallback(async () => {
-    if (!supabase || role === 'guest') return
+  const loadWeeklyProgress = useCallback(() => {
+    if (role === 'guest') return
     const now = Date.now()
-    const weeks = []
+    const weeks: WeeklyProgress[] = []
+    const exerciseLogs = historyLogs.filter((row) => row.exercise_id === historyExerciseId)
     for (let i = 3; i >= 0; i--) {
       const weekStart = new Date(now - (i + 1) * 7 * 86400000)
       const weekEnd = new Date(now - i * 7 * 86400000)
       const weekStartStr = weekStart.toISOString().split('T')[0]
       const weekEndStr = weekEnd.toISOString().split('T')[0]
-      
-      const { data } = await supabase
-        .from('set_logs')
-        .select('exercise_id,weight_kg,reps,performed_at')
-        .eq('exercise_id', historyExerciseId)
-        .gte('performed_at', weekStartStr)
-        .lt('performed_at', weekEndStr)
-      
-      if (data) {
-        const volume = data.reduce((sum, row) => sum + row.weight_kg * row.reps, 0) / 1000
-        const exercises = new Set(data.map((row) => row.exercise_id)).size
-        weeks.push({
-          week: `${weekStartStr} — ${weekEndStr}`,
-          volume: Number(volume.toFixed(1)),
-          sets: data.length,
-          exercises,
-        })
-      }
+      const data = exerciseLogs.filter((row) => row.performed_at >= weekStart.toISOString() && row.performed_at < weekEnd.toISOString())
+      const volume = data.reduce((sum, row) => sum + row.weight_kg * row.reps, 0) / 1000
+      weeks.push({
+        week: `${weekStartStr} — ${weekEndStr}`,
+        volume: Number(volume.toFixed(1)),
+        sets: data.length,
+        exercises: new Set(data.map((row) => row.exercise_id)).size,
+      })
     }
     setWeeklyProgress(weeks)
-  }, [historyExerciseId, role])
+  }, [historyExerciseId, historyLogs, role])
 
   const loadProgramForClient = useCallback(async (clientId: string | null) => {
     if (!supabase || role === 'guest') return
@@ -289,17 +293,40 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
       setPending(0)
       return
     }
+    let cancelled = false
+    void getActiveWorkoutDetails().then((active) => {
+      if (!cancelled && active) {
+        setWorkoutSessionId(active.id)
+        setWorkoutStartTime(active.startedAt)
+        setWorkoutStarted(true)
+      }
+    }).catch((error: unknown) => console.error('Unable to restore the active workout.', error))
     metaGet<string>('access-role').then((value) => value && setRole(value as 'owner' | 'user' | 'client'))
-    syncOutbox().then((result) => setPending(result.pending)).catch(() => undefined)
-    pendingSetCount().then(setPending).catch(() => undefined)
+    syncOutbox().then((result) => setPending(result.pending)).catch((error: unknown) => console.error('Unable to sync offline workout data.', error))
+    pendingSetCount().then(setPending).catch((error: unknown) => console.error('Unable to count pending workout data.', error))
     loadTrainerClients()
     loadHistory()
-    loadWeeklyProgress()
     loadTodayProgram()
-    const online = () => { syncOutbox().then((result) => setPending(result.pending)); loadHistory() }
+    const online = () => {
+      syncOutbox().then((result) => setPending(result.pending)).catch((error: unknown) => console.error('Unable to sync offline workout data.', error))
+      loadHistory()
+    }
     window.addEventListener('online', online)
-    return () => window.removeEventListener('online', online)
-  }, [publicMode, loadHistory, loadTrainerClients, loadTodayProgram, loadWeeklyProgress])
+    return () => {
+      cancelled = true
+      window.removeEventListener('online', online)
+    }
+  }, [publicMode, loadHistory, loadTrainerClients, loadTodayProgram])
+
+  useEffect(() => {
+    loadWeeklyProgress()
+  }, [loadWeeklyProgress])
+
+  useEffect(() => {
+    if (!workoutStarted) return
+    const timer = window.setInterval(() => setClockNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [workoutStarted])
 
   useEffect(() => {
     if (restSeconds <= 0) return
@@ -367,28 +394,34 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
 
   const startWorkout = useCallback(async () => {
     if (role === 'guest') return
-    const sessionId = await startWorkoutSession(programId ?? undefined)
-    if (sessionId) {
+    try {
+      const sessionId = await startWorkoutSession(programId ?? undefined)
       setWorkoutSessionId(sessionId)
       setWorkoutStarted(true)
       setWorkoutStartTime(new Date().toISOString())
       setSetsLogged(0)
       setWorkoutCompleted(false)
       notify(t('workout.started'))
+    } catch (error) {
+      notify(error instanceof Error ? error.message : t('workout.startError'))
     }
   }, [notify, programId, role])
 
   const finishWorkout = useCallback(async () => {
     if (workoutSessionId) {
-      await finishWorkoutSession(workoutSessionId)
-      setWorkoutStarted(false)
-      setWorkoutCompleted(true)
-      setWorkoutSessionId(null)
-      loadHistory()
-      loadWeeklyProgress()
-      notify(t('workout.finished'))
+      try {
+        await finishWorkoutSession(workoutSessionId)
+        setWorkoutStarted(false)
+        setWorkoutCompleted(true)
+        setWorkoutSessionId(null)
+        loadHistory()
+        loadWeeklyProgress()
+        notify(t('workout.finished'))
+      } catch (error) {
+        notify(error instanceof Error ? error.message : t('workout.finishError'))
+      }
     }
-  }, [workoutSessionId, notify])
+  }, [workoutSessionId, notify, loadHistory, loadWeeklyProgress])
 
   const toggleExercise = (id: string) => {
     setTodayExercises((current) => current.map((item) => item.id === id ? { ...item, completed: !item.completed } : item))
@@ -413,9 +446,10 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
 
   const copyInvite = async () => {
     if (!supabase) { notify(t('trainer.inviteNeedsBackend')); return }
-    const paidUntil = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
-    const { data, error } = await supabase.functions.invoke('create-link', { body: { role: 'client', paidUntil, deviceLimit: 2 } })
-    if (error || !data?.url) { notify(t('trainer.inviteError')); return }
+    if (!inviteTurnstileToken) { notify(t('admin.turnstileExpired')); return }
+    const { data, error } = await supabase.functions.invoke('create-link', { body: { role: 'client', trialDays: 10, deviceLimit: 2, turnstileToken: inviteTurnstileToken } })
+    resetInviteTurnstile()
+    if (error || !data?.url) { notify(error ? fnErrorText(error, t) : t('trainer.inviteError')); return }
     setInviteUrl(data.url)
     try { await navigator.clipboard.writeText(data.url); notify(t('common.copied')) }
     catch { notify(t('trainer.copyManually')) }
@@ -453,7 +487,7 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
       const probable = allExercises.find((exercise) => [exercise.name_ru, exercise.name_latin, ...exercise.aliases].some((value) => value.toLocaleLowerCase('ru').replace(/ё/g, 'е').includes(normalized))) ?? findExercise(text)
       if (probable) setAgentCard(buildAgentCard(probable))
       else if (role !== 'guest') {
-        matchUnknownExercise(text).then((matched) => { if (matched) setAgentCard(matched) }).catch(() => undefined)
+        matchUnknownExercise(text, allExercises).then((matched) => { if (matched) setAgentCard(matched) }).catch(() => undefined)
       } else {
         setChat((current) => [...current, { id: Date.now() + 2, from: 'agent', text: t('agent.notFound') }])
       }
@@ -471,7 +505,7 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
       return
     }
     try {
-      const matched = await matchUnknownExercise(text)
+      const matched = await matchUnknownExercise(text, allExercises)
       if (matched) {
         setAgentCard(matched)
         setChat((current) => [...current, { id: Date.now() + 3, from: 'agent', text: t('agent.cardReady') }])
@@ -603,7 +637,7 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
   const antagonistNames = selectedCard ? getMuscleNames(selectedCard.antagonists) : []
   const allMuscleDetails = selectedCard ? getMuscleDetails([...selectedCard.primary, ...selectedCard.synergists, ...selectedCard.antagonists]) : []
 
-  const workoutDuration = workoutStartTime ? Math.floor((Date.now() - new Date(workoutStartTime).getTime()) / 60000) : 0
+  const workoutDuration = workoutStartTime ? Math.floor((clockNow - new Date(workoutStartTime).getTime()) / 60000) : 0
 
   return (
     <div className="app-shell">
@@ -612,11 +646,12 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
           <BrandLockup />
         </button>
         <button className="topline-caption" onClick={() => go('install')}>
-          {pending > 0 ? `${pending} {t('common.pendingSync')}` : workoutStarted ? t('workout.inProgress') : t('today.startHint')}
+          {pending > 0 ? `${pending} ${t('common.pendingSync')}` : workoutStarted ? t('workout.inProgress') : t('today.startHint')}
         </button>
       </div>
 
       <main className="app-content">
+        {trialUntil && <p className="trial-banner" role="status">{t('access.trialRemaining', { days: trialDaysRemaining(trialUntil), price: MONTHLY_PRICE_RUB.toLocaleString('ru-RU') })}</p>}
         {page === 'today' && (
           <>
             <header className="today-hero">
@@ -669,7 +704,7 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
                         <span className="exercise-index">{String(index + 1).padStart(2, '0')}</span>
                         <span className="exercise-row-copy">
                           <strong>{exercise.name}</strong>
-                          <span>{exercise.sets} × {exercise.reps} · {exercise.weight > 0 ? `${exercise.weight} {t('common.kg')}` : t('today.weight')}</span>
+                          <span>{exercise.sets} × {exercise.reps} · {exercise.weight > 0 ? `${exercise.weight} ${t('common.kg')}` : t('today.weight')}</span>
                         </span>
                       </button>
                       <button className={`check-button ${exercise.completed ? 'is-done' : ''}`} onClick={() => toggleExercise(exercise.id)} aria-label={exercise.completed ? t('common.done') : `${t('common.done')}: ${exercise.name}`}>
@@ -738,7 +773,7 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
         {page === 'recording' && selected && (
           <>
             <PageBack onClick={goBack} title={selected.name} subtitle={`${t('recording.set')} ${setsLogged + 1}`} />
-            <section className="surface previous-set"><div><strong>{t('recording.loggedSets')}: {setsLogged}</strong><span>{lastSet ? `${lastSet.weight} {t('common.kg')} × {lastSet.reps}` : t('recording.noSets')}</span></div><span className="check-button is-done">{setsLogged}</span></section>
+            <section className="surface previous-set"><div><strong>{t('recording.loggedSets')}: {setsLogged}</strong><span>{lastSet ? `${lastSet.weight} ${t('common.kg')} × ${lastSet.reps}` : t('recording.noSets')}</span></div><span className="check-button is-done">{setsLogged}</span></section>
             <section className="surface set-editor">
               <Counter label={t('recording.weight')} value={weight} unit={t('common.kg')} onMinus={() => setWeight((value) => Math.max(0, value - 1))} onPlus={() => setWeight((value) => value + 1)} />
               <Counter label={t('recording.repetitions')} value={reps} unit={t('common.reps')} onMinus={() => setReps((value) => Math.max(1, value - 1))} onPlus={() => setReps((value) => value + 1)} />
@@ -809,7 +844,7 @@ export function App({ publicMode = false }: { publicMode?: boolean }) {
             </section>
               </>
             )}
-            <section className="surface invite-card"><span className="muted">{t('trainer.inviteTitle')}</span><strong className="invite-url">{inviteUrl || t('trainer.inviteDescription')}</strong><button className="button button--dark button--wide" onClick={copyInvite}><Icon name="copy" size={18} />{t('trainer.copy')}</button></section>
+            <section className="surface invite-card"><span className="muted">{t('trainer.inviteTitle')}</span><strong className="invite-url">{inviteUrl || t('trainer.inviteDescription')}</strong><div className="turnstile-wrapper"><Turnstile onVerify={onInviteTurnstileVerify} onExpire={onInviteTurnstileExpire} onError={onInviteTurnstileError} />{inviteTurnstileExpired && <p className="turnstile-error">{t('admin.turnstileExpired')}</p>}</div><button className="button button--dark button--wide" onClick={copyInvite} disabled={!inviteTurnstileToken}><Icon name="copy" size={18} />{t('trainer.copy')}</button></section>
             <button className="button button--light button--wide new-program" onClick={() => clients[0] ? startNewProgram(clients[0].id) : beginProgramCreation()}>{t('common.newProgram')}</button>
             {trainerConfirm && (
               <div className="modal-overlay" onClick={() => setTrainerConfirm(null)}>

@@ -68,7 +68,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--graphite-to
   width: min(100%, 430px);
   min-height: 100dvh;
   margin: 0 auto;
-  overflow: hidden;
+  overflow-x: clip;
   background: linear-gradient(155deg, var(--steel-top) 0%, var(--steel-mid) 42%, var(--steel-bottom) 100%);
   box-shadow: 0 0 50px rgba(0,0,0,.26);
 }
@@ -169,7 +169,7 @@ h4 { font-size: .875rem; line-height: 1.4; font-weight: var(--font-weight-bold);
 .button--wide { width: 100%; }
 .button--dark { color: #080a07; background: var(--accent); box-shadow: 0 5px 16px rgba(199,243,106,.16); }
 .button--light { color: var(--text-primary); border-color: var(--steel-border); background: var(--surface); box-shadow: 0 1px 1px rgba(0,0,0,.12); }
-.button-pair { display: flex; gap: 10px; }
+.button-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .button-pair .button { flex: 1; padding: 0 10px; min-width: 0; }
 .bottom-nav { position: sticky; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding: 10px 12px max(11px, env(safe-area-inset-bottom)); border-top: 1px solid var(--steel-border); background: rgba(11,16,13,.94); backdrop-filter: blur(18px); }
 .nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 46px; padding: 2px 0; border: 0; background: transparent; color: var(--steel-ink); }
@@ -221,7 +221,7 @@ h4 { font-size: .875rem; line-height: 1.4; font-weight: var(--font-weight-bold);
 .rest-display { display: flex; justify-content: center; gap: 6px; margin: 20px 0 22px; color: var(--steel-ink); font-size: 13px; }
 .rest-display strong { color: var(--graphite); }
 .search-field, .agent-compose { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 5px 7px 5px 16px; margin-bottom: 22px; border: 1px solid var(--steel-border); border-radius: 999px; background: var(--white); color: var(--steel-ink); }
-.search-field input, .agent-compose input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--graphite); font-size: 14px; }
+.search-field input, .agent-compose input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--graphite); font-size: 16px; }
 .search-field input::placeholder, .agent-compose input::placeholder { color: var(--steel-ink); }
 .icon-round-button { display: grid; place-items: center; width: 44px; height: 44px; flex: 0 0 44px; border: 0; border-radius: 50%; color: #090a08; background: var(--accent); }
 .section-label { margin: 0 0 11px 4px; color: var(--steel-ink); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
@@ -350,7 +350,7 @@ h4 { font-size: .875rem; line-height: 1.4; font-weight: var(--font-weight-bold);
 .rest-reset { padding: 0; border: 0; color: var(--steel-ink); background: transparent; text-decoration: underline; font-size: 11px; }
 .program-edit-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 7px; grid-column: 1 / -1; }
 .program-edit-grid label, .admin-create label { display: grid; gap: 5px; color: var(--steel-ink); font-size: 11px; }
-.program-edit-grid input, .program-comment, .admin-create input, .admin-create select { width: 100%; min-width: 0; min-height: 38px; padding: 7px 9px; border: 1px solid var(--steel-border); border-radius: 10px; outline: none; color: var(--graphite); background: var(--steel-soft); font: inherit; font-size: 12px; }
+.program-edit-grid input, .program-comment, .admin-create input, .admin-create select { width: 100%; min-width: 0; min-height: 44px; padding: 7px 9px; border: 1px solid var(--steel-border); border-radius: 10px; outline: none; color: var(--graphite); background: var(--steel-soft); font: inherit; font-size: 16px; }
 .program-assignment { display: grid; gap: 10px; margin-bottom: 14px; }
 .program-assignment label { display: grid; gap: 5px; color: var(--steel-ink); font-size: 12px; }
 .program-assignment select { width: 100%; }
@@ -424,7 +424,7 @@ h4 { font-size: .875rem; line-height: 1.4; font-weight: var(--font-weight-bold);
   margin-bottom: 4px;
 }
 .atlas-view-btn, .atlas-mode-btn, .atlas-reset-btn, .atlas-zoom-in, .atlas-zoom-out {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--steel-border);
   border-radius: 999px;
@@ -590,13 +590,13 @@ h4 { font-size: .875rem; line-height: 1.4; font-weight: var(--font-weight-bold);
 .day-tab--add { border-style: dashed; color: var(--steel-ink-soft); background: transparent; }
 .day-tab-remove {
   position: absolute;
-  top: -7px;
-  right: -7px;
+  top: -9px;
+  right: -9px;
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 2px solid var(--surface);
   border-radius: 50%;

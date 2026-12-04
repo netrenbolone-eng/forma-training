@@ -99,7 +99,7 @@ export function CoachProgramBuilderPage({ go, subId, setSubId }: PageProps) {
           items: (items ?? []).map((it) => ({
             id: `item-${crypto.randomUUID()}`,
             exerciseId: it.exercise_id,
-            name: catalogue.find((exercise) => exercise.id === it.exercise_id)?.name_ru ?? it.exercise_id,
+            name: allExercises.find((exercise) => exercise.id === it.exercise_id)?.name_ru ?? it.exercise_id,
             sets: it.sets,
             repsFrom: it.reps_from ?? 8,
             repsTo: it.reps_to ?? 12,
@@ -117,7 +117,7 @@ export function CoachProgramBuilderPage({ go, subId, setSubId }: PageProps) {
       setDays(loaded.length ? loaded : [{ id: 'd0', dayIndex: 0, title: getProgramDayTitle(0), items: [] }])
       setRemovedDayIds([])
     })()
-  }, [subId])
+  }, [allExercises, subId])
 
   const activeDay = days[dayIndex]
 

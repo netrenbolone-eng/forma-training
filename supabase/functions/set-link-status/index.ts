@@ -21,6 +21,7 @@ Deno.serve(async (req) => {
     }
     if (!manageable || (session.role === 'user' && target.role !== 'client')) return jsonResponse({ error: 'FORBIDDEN' }, 403)
 
+    const update: Record<string, unknown> = {}
     const details: Record<string, unknown> = {}
     if (typeof body.active === 'boolean') {
       update.active = body.active

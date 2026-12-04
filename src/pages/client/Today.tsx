@@ -59,9 +59,12 @@ export function TodayPage({ go, pending }: PageProps) {
   const todayLabel = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })
 
   const startWorkout = async () => {
-    if (!supabase) return
-    const sessionId = await startWorkoutSession()
-    if (sessionId) setSessionStarted(true)
+    try {
+      await startWorkoutSession()
+      setSessionStarted(true)
+    } catch (error) {
+      console.error('Unable to start a workout session.', error)
+    }
   }
 
   return (
@@ -102,7 +105,7 @@ export function TodayPage({ go, pending }: PageProps) {
                   <span className="exercise-index">{String(index + 1).padStart(2, '0')}</span>
                   <span className="exercise-row-copy">
                     <strong>{exercise.name}</strong>
-                    <span>{exercise.sets} × {exercise.reps} · {exercise.weight > 0 ? `${exercise.weight} {t('common.kg')}` : t('today.weight')}</span>
+                    <span>{exercise.sets} × {exercise.reps} · {exercise.weight > 0 ? `${exercise.weight} ${t('common.kg')}` : t('today.weight')}</span>
                   </span>
                 </button>
                 <button className={`check-button ${exercise.completed ? 'is-done' : ''}`} onClick={() => setExercises((cur) => cur.map((e) => e.id === exercise.id ? { ...e, completed: !e.completed } : e))} aria-label={exercise.completed ? t('common.done') : `${t('common.done')}: ${exercise.name}`}>

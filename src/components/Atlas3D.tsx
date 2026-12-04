@@ -19,13 +19,13 @@ const atlasAssetUrls = import.meta.glob('../anatomy/atlas/*.glb', {
 const availableMuscles = atlasManifest.muscles.filter((muscle) => atlasAssetUrls[`../anatomy/${muscle.glb}`]);
 const skeletonAssetUrl = atlasManifest.skeleton ? atlasAssetUrls[`../anatomy/${atlasManifest.skeleton}`] : undefined;
 const firstMuscleForView = (view: AtlasView) => availableMuscles.find((muscle) => muscle.view === view)?.muscle_id ?? null;
+const modelCache = new Map<string, Promise<THREE.Group>>();
 
 function clearModelRoot(root: THREE.Group) {
   root.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
-    object.geometry.dispose();
     const materials = Array.isArray(object.material) ? object.material : [object.material];
-    materials.forEach((material) => material.dispose());
+    materials.forEach((material) => { if (material.userData.atlasOwned) material.dispose(); });
   });
   root.clear();
 }
@@ -33,10 +33,20 @@ function clearModelRoot(root: THREE.Group) {
 function disposeScene(scene: THREE.Object3D) {
   scene.traverse((object) => {
     if (!(object instanceof THREE.Mesh)) return;
-    object.geometry.dispose();
     const materials = Array.isArray(object.material) ? object.material : [object.material];
-    materials.forEach((material) => material.dispose());
+    materials.forEach((material) => { if (material.userData.atlasOwned) material.dispose(); });
   });
+}
+
+function loadCachedScene(url: string): Promise<THREE.Group> {
+  const cached = modelCache.get(url);
+  if (cached) return cached;
+  const promise = new GLTFLoader().loadAsync(url).then((gltf) => gltf.scene).catch((error: unknown) => {
+    modelCache.delete(url);
+    throw error;
+  });
+  modelCache.set(url, promise);
+  return promise;
 }
 
 interface Atlas3DProps {
@@ -58,6 +68,7 @@ export function Atlas3D({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const modelRootRef = useRef<THREE.Group | null>(null);
+  const renderRef = useRef<() => void>(() => {});
   const raycasterRef = useRef(new THREE.Raycaster());
   const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
   const ignoreClickRef = useRef(false);
@@ -117,6 +128,7 @@ export function Atlas3D({
         if (material instanceof THREE.MeshStandardMaterial) material.color.setHex(getMuscleColor(colorRole));
       });
     });
+    renderRef.current();
   }, [primaryIds, synergistIds, antagonistIds, selectedExercise, selectedMuscle]);
 
   const positionCamera = useCallback((nextView: AtlasView, distance = cameraDistanceRef.current) => {
@@ -173,23 +185,29 @@ export function Atlas3D({
       modelRootRef.current = modelRoot;
 
       let frame = 0;
-      const animate = () => {
-        controls.update();
-        renderer.render(scene, camera);
-        frame = requestAnimationFrame(animate);
+      const render = () => {
+        if (frame) return;
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          controls.update();
+          renderer.render(scene, camera);
+        });
       };
-      animate();
+      controls.addEventListener('change', render);
+      renderRef.current = render;
+      render();
 
       return () => {
-        cancelAnimationFrame(frame);
+        if (frame) cancelAnimationFrame(frame);
+        controls.removeEventListener('change', render);
         controls.dispose();
         renderer.dispose();
         scene.traverse((object) => {
           if (!(object instanceof THREE.Mesh)) return;
-          object.geometry.dispose();
           const materials = Array.isArray(object.material) ? object.material : [object.material];
-          materials.forEach((material) => material.dispose());
+          materials.forEach((material) => { if (material.userData.atlasOwned) material.dispose(); });
         });
+        renderRef.current = () => {};
         renderer.domElement.remove();
         rendererRef.current = null;
         sceneRef.current = null;
@@ -221,6 +239,7 @@ export function Atlas3D({
       camera.aspect = container.clientWidth / container.clientHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(container.clientWidth, container.clientHeight);
+      renderRef.current();
     });
     resizeObserver.observe(container);
     return () => resizeObserver.disconnect();
@@ -231,8 +250,6 @@ export function Atlas3D({
     if (root === null) return;
     const modelRoot: THREE.Group = root;
     let cancelled = false;
-    const loader = new GLTFLoader();
-
     async function loadAtlas() {
       setLoading(true);
       setModelError(false);
@@ -244,10 +261,10 @@ export function Atlas3D({
       }
 
       const assets = await Promise.allSettled([
-        loader.loadAsync(skeletonAssetUrl).then((gltf) => ({ kind: 'skeleton' as const, scene: gltf.scene })),
+        loadCachedScene(skeletonAssetUrl).then((source) => ({ kind: 'skeleton' as const, scene: source.clone(true) })),
         ...musclesToLoad.map((muscle) => {
           const url = atlasAssetUrls[`../anatomy/${muscle.glb}`];
-          return loader.loadAsync(url).then((gltf) => ({ kind: 'muscle' as const, muscle, scene: gltf.scene }));
+          return loadCachedScene(url).then((source) => ({ kind: 'muscle' as const, muscle, scene: source.clone(true) }));
         }),
       ]);
       if (cancelled) {
@@ -280,6 +297,8 @@ export function Atlas3D({
               metalness: 0,
             });
           }
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach((material) => { material.userData.atlasOwned = true; });
         });
         modelRoot.add(model.scene);
       });
@@ -307,6 +326,7 @@ export function Atlas3D({
         setModelError(true);
       }
       updateMuscleColors();
+      renderRef.current();
       setLoading(false);
     }
 

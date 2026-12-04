@@ -13,10 +13,24 @@ Deno.serve(async (req) => {
     if (!/^[a-f0-9]{64,128}$/i.test(token) || !/^[a-f0-9]{64}$/i.test(deviceToken)) return jsonResponse({ error: 'INVALID_INPUT' }, 400)
 
     const tokenHash = await sha256(token)
-    const { data: link, error } = await admin.from('access_links').select('id,role,owner_id,active,paid_until,device_limit').eq('token_hash', tokenHash).maybeSingle()
+    const { data: link, error } = await admin.from('access_links').select('id,role,owner_id,active,paid_until,device_limit,trial_days,trial_started_at,trial_until').eq('token_hash', tokenHash).maybeSingle()
     if (error || !link) return jsonResponse({ error: 'LINK_NOT_FOUND' }, 404)
 
-    let current = link
+    let activeLink = link
+    if (link.trial_days && !link.trial_started_at) {
+      const startedAt = new Date()
+      const trialUntil = new Date(startedAt.getTime() + link.trial_days * 86400000)
+      const { data: startedTrial, error: trialError } = await admin.from('access_links')
+        .update({ trial_started_at: startedAt.toISOString(), trial_until: trialUntil.toISOString(), paid_until: trialUntil.toISOString() })
+        .eq('id', link.id)
+        .is('trial_started_at', null)
+        .select('id,role,owner_id,active,paid_until,device_limit,trial_days,trial_started_at,trial_until')
+        .single()
+      if (trialError || !startedTrial) return jsonResponse({ error: 'TRIAL_START_FAILED' }, 500)
+      activeLink = startedTrial
+    }
+
+    let current = activeLink
     let depth = 0
     const now = Date.now()
     while (current && depth < 8) {
@@ -32,20 +46,29 @@ Deno.serve(async (req) => {
 
     const deviceHash = await sha256(deviceToken)
     const { data: registeredDevice, error: registerError } = await admin.rpc('register_access_device', {
-      p_link_id: link.id,
+      p_link_id: activeLink.id,
       p_user_id: user.id,
       p_device_hash: deviceHash,
     })
     if (registerError) {
-      if (registerError.message.includes('DEVICE_LIMIT_REACHED')) return jsonResponse({ error: 'DEVICE_LIMIT_REACHED', deviceLimit: link.device_limit }, 403)
+      if (registerError.message.includes('DEVICE_LIMIT_REACHED')) return jsonResponse({ error: 'DEVICE_LIMIT_REACHED', deviceLimit: activeLink.device_limit }, 403)
       return jsonResponse({ error: 'DEVICE_REGISTER_FAILED' }, 500)
     }
     const deviceId = Array.isArray(registeredDevice) ? registeredDevice[0]?.device_id : registeredDevice?.device_id
     if (!deviceId) return jsonResponse({ error: 'DEVICE_REGISTER_FAILED' }, 500)
 
-    const { error: sessionError } = await admin.from('app_sessions').upsert({ user_id: user.id, access_link_id: link.id, device_id: deviceId, last_seen_at: new Date().toISOString() }, { onConflict: 'user_id' })
+    const { error: deactivateError } = await admin.from('app_sessions').update({ is_active: false }).eq('user_id', user.id)
+    if (deactivateError) return jsonResponse({ error: 'SESSION_REGISTER_FAILED' }, 500)
+    const { error: sessionError } = await admin.from('app_sessions').insert({
+      user_id: user.id,
+      access_link_id: activeLink.id,
+      device_id: deviceId,
+      last_seen_at: new Date().toISOString(),
+      role: activeLink.role,
+      is_active: true,
+    })
     if (sessionError) return jsonResponse({ error: 'SESSION_REGISTER_FAILED' }, 500)
-    return jsonResponse({ role: link.role, accessLinkId: link.id, paidUntil: link.paid_until })
+    return jsonResponse({ role: activeLink.role, accessLinkId: activeLink.id, paidUntil: activeLink.paid_until, trialUntil: activeLink.trial_until })
   } catch (error) {
     return jsonResponse({ error: error instanceof Error ? error.message : 'REDEEM_FAILED' }, 401)
   }

@@ -63,13 +63,13 @@ export function buildAgentCard(exercise: ExerciseRecord): AgentCard {
   })
 }
 
-export async function matchUnknownExercise(query: string): Promise<AgentCard | null> {
+export async function matchUnknownExercise(query: string, exerciseCatalog: ExerciseRecord[] = exercises): Promise<AgentCard | null> {
   if (!supabase) return null
   const { data, error } = await supabase.functions.invoke('agent-match', { body: { query } })
   if (error) throw error
   const parsed = AgentCardSchema.safeParse(data)
   if (!parsed.success) throw new Error('agent.invalidResponse')
-  const local = exercises.find((exercise) => exercise.id === parsed.data.exerciseId)
+  const local = exerciseCatalog.find((exercise) => exercise.id === parsed.data.exerciseId)
   return local ? buildAgentCard(local as ExerciseRecord) : null
 }
 

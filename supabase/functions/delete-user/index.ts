@@ -1,4 +1,4 @@
-import { adminClient, jsonResponse, preflight, requireAppSession, logAdminAction } from '../_shared/auth.ts'
+import { adminClient, jsonResponse, preflight, requireAppSession, logAdminAction, verifyTurnstile } from '../_shared/auth.ts'
 
 Deno.serve(async (req) => {
   const options = preflight(req)
@@ -11,6 +11,7 @@ Deno.serve(async (req) => {
     const body = await req.json()
     const userId = String(body.userId ?? '')
     if (!userId) return jsonResponse({ error: 'USER_ID_REQUIRED' }, 400)
+    if (!await verifyTurnstile(String(body.turnstileToken ?? ''))) return jsonResponse({ error: 'TURNSTILE_FAILED' }, 403)
 
     // Все access_links пользователя
     const { data: links, error: linksError } = await admin.from('access_links').select('id, role, user_id').eq('user_id', userId)
@@ -19,16 +20,29 @@ Deno.serve(async (req) => {
 
     // Каскадное удаление связанных данных тренировок
     if (linkIds.length > 0) {
-      await admin.from('set_logs').delete().in('client_link_id', linkIds)
-      await admin.from('workout_sessions').delete().in('client_link_id', linkIds)
-      const { data: programs } = await admin.from('programs').select('id').in('client_link_id', linkIds)
+      const { error: logsError } = await admin.from('set_logs').delete().in('client_link_id', linkIds)
+      if (logsError) throw logsError
+      const { error: sessionsError } = await admin.from('workout_sessions').delete().in('client_link_id', linkIds)
+      if (sessionsError) throw sessionsError
+      const { data: programs, error: programsError } = await admin.from('programs').select('id').or(`client_link_id.in.(${linkIds.join(',')}),trainer_link_id.in.(${linkIds.join(',')})`)
+      if (programsError) throw programsError
       if (programs?.length) {
-        await admin.from('program_items').delete().in('program_id', programs.map((p) => p.id))
-        await admin.from('program_days').delete().in('program_id', programs.map((p) => p.id))
-        await admin.from('programs').delete().in('client_link_id', linkIds)
+        const programIds = programs.map((program) => program.id)
+        const { data: days, error: daysError } = await admin.from('program_days').select('id').in('program_id', programIds)
+        if (daysError) throw daysError
+        if (days?.length) {
+          const { error: itemsError } = await admin.from('program_items').delete().in('program_day_id', days.map((day) => day.id))
+          if (itemsError) throw itemsError
+        }
+        const { error: daysDeleteError } = await admin.from('program_days').delete().in('program_id', programIds)
+        if (daysDeleteError) throw daysDeleteError
+        const { error: programsDeleteError } = await admin.from('programs').delete().in('id', programIds)
+        if (programsDeleteError) throw programsDeleteError
       }
-      await admin.from('devices').delete().in('access_link_id', linkIds)
-      await admin.from('app_sessions').delete().in('access_link_id', linkIds)
+      const { error: devicesError } = await admin.from('devices').delete().in('access_link_id', linkIds)
+      if (devicesError) throw devicesError
+      const { error: appSessionsError } = await admin.from('app_sessions').delete().in('access_link_id', linkIds)
+      if (appSessionsError) throw appSessionsError
     }
 
     // Удалить ссылки доступа

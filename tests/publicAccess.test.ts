@@ -1,21 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { shouldShowPublicApp } from '../src/lib/access'
+import { trialDaysRemaining, trialEndDate, TRIAL_DAYS, MONTHLY_PRICE_RUB } from '../src/lib/subscription'
 
-describe('public app access', () => {
-  it('opens the read-only app when no linked role is available', () => {
-    expect(shouldShowPublicApp('closed', false, false)).toBe(true)
-  })
-
-  it('never exposes the owner route to public visitors', () => {
-    expect(shouldShowPublicApp('closed', true, false)).toBe(false)
-  })
-
-  it('keeps invalid invite redemption visible instead of silently switching modes', () => {
-    expect(shouldShowPublicApp('closed', false, true)).toBe(false)
-  })
-
-  it('does not replace the authenticated or loading states', () => {
-    expect(shouldShowPublicApp('active', false, false)).toBe(false)
-    expect(shouldShowPublicApp('loading', false, false)).toBe(false)
+describe('subscription terms', () => {
+  it('sets the trial for ten days and the monthly price to 1000 RUB', () => {
+    expect(TRIAL_DAYS).toBe(10)
+    expect(MONTHLY_PRICE_RUB).toBe(1000)
+    expect(trialEndDate('2026-12-01T10:00:00.000Z')).toBe('2026-12-11T10:00:00.000Z')
+    expect(trialDaysRemaining('2026-12-11T10:00:00.000Z', Date.parse('2026-12-01T10:00:00.000Z'))).toBe(10)
+    expect(trialDaysRemaining('2026-12-01T09:00:00.000Z', Date.parse('2026-12-01T10:00:00.000Z'))).toBe(0)
   })
 })

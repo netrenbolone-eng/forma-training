@@ -1,24 +1,27 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { enqueueSet, syncOutbox, pendingSetCount } from '../src/lib/offlineQueue'
+import { enqueueSet, finishWorkoutSession, startWorkoutSession, syncOutbox, pendingSetCount } from '../src/lib/offlineQueue'
 
 var upsertMock: ReturnType<typeof vi.fn>
 
 vi.mock('../src/lib/idb', () => ({
   addOutbox: vi.fn(),
+  getStoredActiveWorkoutSession: vi.fn(async () => null),
   listOutbox: vi.fn(),
   removeOutbox: vi.fn(),
+  saveActiveWorkoutSession: vi.fn(),
 }))
 
 vi.mock('../src/lib/supabase', () => {
   upsertMock = vi.fn()
   return {
     supabase: {
+      rpc: vi.fn(async () => ({ data: null, error: null })),
       from: vi.fn(() => ({ upsert: upsertMock })),
     },
   }
 })
 
-import { addOutbox, listOutbox, removeOutbox } from '../src/lib/idb'
+import { addOutbox, listOutbox, removeOutbox, saveActiveWorkoutSession } from '../src/lib/idb'
 import { supabase } from '../src/lib/supabase'
 
 const addOutboxMock = vi.mocked(addOutbox)
@@ -84,6 +87,18 @@ describe('offlineQueue', () => {
   })
 
   describe('syncOutbox', () => {
+    it('queues workout start and finish while offline and persists the active session id', async () => {
+      vi.stubGlobal('navigator', { onLine: false })
+      addOutboxMock.mockResolvedValue(undefined)
+      const sessionId = await startWorkoutSession('program-1')
+      await finishWorkoutSession(sessionId)
+
+      expect(addOutboxMock.mock.calls.map(([record]) => record.kind)).toEqual(['workout-start', 'workout-finish'])
+      expect(addOutboxMock.mock.calls[0][0].payload).toMatchObject({ session_id: sessionId, program_id: 'program-1' })
+      expect(saveActiveWorkoutSession).toHaveBeenNthCalledWith(1, sessionId, expect.any(String))
+      expect(saveActiveWorkoutSession).toHaveBeenLastCalledWith(null)
+    })
+
     it('returns early when offline', async () => {
       vi.stubGlobal('navigator', { onLine: false })
       queue = [{ id: 'a', kind: 'set-log', payload: {}, created_at: '' }]

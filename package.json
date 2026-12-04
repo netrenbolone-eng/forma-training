@@ -1,5 +1,5 @@
 {
-  "name": "forma-training-app",
+  "name": "gymcore-app",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -19,17 +19,17 @@
   "dependencies": {
     "@capacitor/core": "^8.6.2",
     "@fontsource-variable/manrope": "^5.3.0",
-    "@gltf-transform/core": "^4.5.1",
-    "@gltf-transform/extensions": "^4.5.1",
     "@supabase/supabase-js": "^2.57.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "three": "^0.174.0",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@capacitor/android": "^8.6.2",
     "@capacitor/cli": "^8.6.2",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@types/three": "^0.174.0",
@@ -39,7 +39,10 @@
     "tailwindcss": "^3.4.17",
     "typescript": "~5.7.3",
     "vite": "^6.0.7",
-    "vitest": "^2.1.9"
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "tar": "^8.1.2"
   },
   "engines": {
     "node": ">=22"

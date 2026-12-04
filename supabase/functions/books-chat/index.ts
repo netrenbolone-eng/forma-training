@@ -1,4 +1,5 @@
-import { adminClient, jsonResponse, preflight, requireAppSession, chatComplete } from '../_shared/auth.ts'
+import { adminClient, jsonResponse, preflight, requireAppSession } from '../_shared/auth.ts'
+import { chatComplete } from '../_shared/books.ts'
 
 const SYSTEM_PROMPT = `Ты — ИИ-ассистент фитнес-платформы GymCore. Отвечай на русском языке, строго на основе предоставленных фрагментов профессиональной библиотеки (книги, главы, страницы). Не придумывай названия книг, страниц, цитат или научных фактов. Если информации в фрагментах недостаточно для надёжного ответа, честно скажи об этом и укажи, что отвечаешь на общие знания, а не на библиотеку. Если источники противоречат друг другу, покажи различия.
 
