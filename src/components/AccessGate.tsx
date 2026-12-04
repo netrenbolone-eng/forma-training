@@ -33,9 +33,9 @@ export function AccessGate() {
     setRedeeming(true)
     setRedeemError(false)
     try {
-      await signInAnonymously()
-      if (programInvite) await redeemProgramInvite(value.trim())
-      else await redeemCurrentLink(value.trim())
+      const accessToken = await signInAnonymously()
+      if (programInvite) await redeemProgramInvite(value.trim(), accessToken)
+      else await redeemCurrentLink(value.trim(), accessToken)
       window.history.replaceState(null, '', `${programInvite ? '/' : ownerRoute ? '/admin' : '/'}${window.location.hash}`)
       setToken('')
       setAccess(await checkCurrentAccess())
@@ -54,8 +54,8 @@ export function AccessGate() {
     setStartingTrial(true)
     setTrialError('')
     try {
-      await signInAnonymously()
-      await startCurrentTrial()
+      const accessToken = await signInAnonymously()
+      await startCurrentTrial(accessToken)
       setAccess(await checkCurrentAccess())
     } catch (error) {
       setTrialError(error instanceof Error ? error.message : t('access.trialError'))

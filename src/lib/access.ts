@@ -5,10 +5,13 @@ import { t } from '../i18n'
 export type AccessResult = { role: 'owner' | 'user' | 'client'; accessLinkId: string; paidUntil: string | null; trialUntil?: string | null }
 export type GateState = { status: 'loading' | 'demo' | 'active' | 'closed'; role?: AccessResult['role']; message?: string; trialUntil?: string | null; expiredKind?: 'trial' | 'subscription' }
 
-export async function redeemCurrentLink(token: string): Promise<AccessResult> {
+export async function redeemCurrentLink(token: string, accessToken: string): Promise<AccessResult> {
   if (!supabase) throw new Error(t('access.backendMissing'))
   const deviceToken = await getOrCreateDeviceToken()
-  const { data, error } = await supabase.functions.invoke('redeem-link', { body: { token, deviceToken } })
+  const { data, error } = await supabase.functions.invoke('redeem-link', {
+    body: { token, deviceToken },
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
   if (error) throw error
   const role = data?.role as AccessResult['role']
   if (!['owner', 'user', 'client'].includes(role)) throw new Error('access.invalidResponse')
@@ -17,17 +20,23 @@ export async function redeemCurrentLink(token: string): Promise<AccessResult> {
   return result
 }
 
-export async function redeemProgramInvite(token: string): Promise<void> {
+export async function redeemProgramInvite(token: string, accessToken: string): Promise<void> {
   if (!supabase) throw new Error(t('access.backendMissing'))
   const deviceToken = await getOrCreateDeviceToken()
-  const { error } = await supabase.functions.invoke('redeem-program-invite', { body: { token, deviceToken } })
+  const { error } = await supabase.functions.invoke('redeem-program-invite', {
+    body: { token, deviceToken },
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
   if (error) throw error
 }
 
-export async function startCurrentTrial(): Promise<AccessResult> {
+export async function startCurrentTrial(accessToken: string): Promise<AccessResult> {
   if (!supabase) throw new Error(t('access.backendMissing'))
   const deviceToken = await getOrCreateDeviceToken()
-  const { data, error } = await supabase.functions.invoke('start-trial', { body: { deviceToken } })
+  const { data, error } = await supabase.functions.invoke('start-trial', {
+    body: { deviceToken },
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
   if (error) throw error
   const role = data?.role as AccessResult['role']
   if (role !== 'user' || typeof data?.accessLinkId !== 'string') throw new Error('access.invalidResponse')

@@ -27,12 +27,15 @@ export class AuthError extends Error {
   constructor(public code: string, message: string) { super(message); this.name = 'AuthError' }
 }
 
-export async function signInAnonymously(): Promise<void> {
-  if (!supabaseConfigured || !supabase) return
-  const { data } = await supabase.auth.getSession()
-  if (data.session) return
-  const { error } = await supabase.auth.signInAnonymously()
+export async function signInAnonymously(): Promise<string> {
+  if (!supabaseConfigured || !supabase) throw new Error(t('access.backendMissing'))
+  const { data: current, error: sessionError } = await supabase.auth.getSession()
+  if (sessionError) throw new Error(sessionError.message)
+  if (current.session) return current.session.access_token
+  const { data, error } = await supabase.auth.signInAnonymously()
   if (error) throw new Error(error.message)
+  if (!data.session?.access_token) throw new Error('ANONYMOUS_SESSION_MISSING')
+  return data.session.access_token
 }
 
 export async function fetchMe(): Promise<Me | null> {
