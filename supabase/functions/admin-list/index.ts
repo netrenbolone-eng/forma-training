@@ -64,5 +64,5 @@ async function withDeviceInfo(admin: ReturnType<typeof adminClient>, rows: Array
       last_workout_at: lastSession,
       devices: ownedDevices.map((device) => ({ id: device.id, created_at: device.created_at, last_seen_at: device.last_seen_at })),
     }
-  }
+  })
 }
