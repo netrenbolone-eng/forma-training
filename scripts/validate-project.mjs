@@ -50,6 +50,19 @@ for (const table of ['access_links', 'devices', 'exercises', 'muscles', 'program
 check(migration.includes('enable row level security'), 'RLS is enabled in migration')
 check(migration.includes('register_access_device'), 'Device limit is registered atomically')
 check(migration.includes('access_links_single_owner_idx'), 'Only one owner link is enforced')
+const extensionsMigration = await readFile(join(root, 'supabase/migrations/202611290000_forma_extensions.sql'), 'utf8')
+for (const [table, policy] of [
+  ['app_sessions', 'app_sessions_owner_read'],
+  ['app_sessions', 'app_sessions_user_read'],
+  ['programs', 'programs_insert'],
+  ['programs', 'programs_update'],
+]) {
+  const replacement = new RegExp(
+    `drop\\s+policy\\s+if\\s+exists\\s+${policy}\\s+on\\s+public\\.${table}\\s*;\\s*create\\s+policy\\s+${policy}\\s+on\\s+public\\.${table}\\b`,
+    'i',
+  )
+  check(replacement.test(extensionsMigration), `SQL migration safely replaces existing ${policy} policy`)
+}
 
 for (const fn of ['redeem-link', 'check-access', 'create-link', 'admin-list', 'set-link-status', 'bootstrap-owner', 'agent-match']) {
   const file = join(root, 'supabase/functions', fn, 'index.ts')

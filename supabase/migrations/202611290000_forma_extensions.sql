@@ -13,8 +13,10 @@ create table if not exists public.profiles (
   created_at timestamptz not null default now()
 );
 alter table public.profiles enable row level security;
+drop policy if exists profiles_own on public.profiles;
 create policy profiles_own on public.profiles
   for all to authenticated using (auth.uid() = id) with check (auth.uid() = id);
+drop policy if exists profiles_read_all on public.profiles;
 create policy profiles_read_all on public.profiles
   for select to authenticated using (true);
 grant select, insert, update, delete on public.profiles to authenticated;
@@ -235,46 +237,67 @@ create index if not exists book_chunks_page_idx on public.book_chunks(book_id, p
 
 alter table public.books enable row level security;
 alter table public.book_chunks enable row level security;
+drop policy if exists books_select on public.books;
 create policy books_select on public.books for select to authenticated using (true);
+drop policy if exists book_chunks_select on public.book_chunks;
 create policy book_chunks_select on public.book_chunks for select to authenticated using (true);
 revoke all on public.books, public.book_chunks from anon, authenticated;
 grant select on public.books, public.book_chunks to authenticated;
 
 -- session policies for multi-role app_sessions
+drop policy if exists app_sessions_owner_read on public.app_sessions;
 create policy app_sessions_owner_read on public.app_sessions
   for select to authenticated using (
     public.app_access_is_valid() and public.app_current_role() = 'owner'
     and exists (select 1 from public.access_links al where al.id = app_sessions.access_link_id and al.owner_id = public.app_current_link_id())
   );
+drop policy if exists app_sessions_user_read on public.app_sessions;
 create policy app_sessions_user_read on public.app_sessions
   for select to authenticated using (
     public.app_access_is_valid() and public.app_current_role() in ('user','client')
     and app_sessions.user_id = auth.uid()
   );
+drop policy if exists app_sessions_insert on public.app_sessions;
 create policy app_sessions_insert on public.app_sessions
   for insert to authenticated with check (
     public.app_access_is_valid() and auth.uid() = user_id
   );
 
 -- program policies
+drop policy if exists programs_insert on public.programs;
 create policy programs_insert on public.programs for insert to authenticated
-  with check (public.app_access_is_valid() and public.app_current_role() = 'user' and trainer_link_id = public.app_current_link_id());
+  with check (
+    public.app_access_is_valid()
+    and public.app_current_role() = 'user'
+    and trainer_link_id = public.app_current_link_id()
+    and (public.app_is_trainer_client(client_link_id) or client_link_id = public.app_current_link_id())
+  );
+drop policy if exists programs_update on public.programs;
 create policy programs_update on public.programs for update to authenticated
   using (public.app_access_is_valid() and trainer_link_id = public.app_current_link_id() and public.app_current_role() = 'user')
-  with check (public.app_access_is_valid() and trainer_link_id = public.app_current_link_id() and public.app_current_role() = 'user');
+  with check (
+    public.app_access_is_valid()
+    and trainer_link_id = public.app_current_link_id()
+    and public.app_current_role() = 'user'
+    and public.app_is_trainer_client(client_link_id)
+  );
 
 -- body measurements RLS
 alter table public.body_measurements enable row level security;
+drop policy if exists body_measurements_own on public.body_measurements;
 create policy body_measurements_own on public.body_measurements for select to authenticated
   using (public.app_access_is_valid() and client_link_id = public.app_current_link_id());
+drop policy if exists body_measurements_insert on public.body_measurements;
 create policy body_measurements_insert on public.body_measurements for insert to authenticated
   with check (public.app_access_is_valid() and client_link_id = public.app_current_link_id() and public.app_current_role() in ('user','client'));
 grant select, insert on public.body_measurements to authenticated;
 
 -- program_invites RLS
 alter table public.program_invites enable row level security;
+drop policy if exists program_invites_trainer on public.program_invites;
 create policy program_invites_trainer on public.program_invites for select to authenticated
   using (public.app_access_is_valid() and trainer_link_id = public.app_current_link_id() and public.app_current_role() = 'user');
+drop policy if exists program_invites_client on public.program_invites;
 create policy program_invites_client on public.program_invites for select to authenticated
   using (public.app_access_is_valid() and client_link_id = public.app_current_link_id());
 grant select on public.program_invites to authenticated;
