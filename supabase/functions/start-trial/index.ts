@@ -8,6 +8,9 @@ Deno.serve(async (req) => {
   try {
     const admin = adminClient()
     const user = await getBearerUser(req, admin)
+    if (user.is_anonymous) {
+      return jsonResponse({ error: 'ANONYMOUS_TRIAL_NOT_ALLOWED' }, 403)
+    }
     const body = await req.json()
     const deviceToken = String(body.deviceToken ?? '')
     if (!/^[a-f0-9]{64}$/i.test(deviceToken)) return jsonResponse({ error: 'INVALID_DEVICE_TOKEN' }, 400)

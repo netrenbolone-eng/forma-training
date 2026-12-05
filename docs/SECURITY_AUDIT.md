@@ -138,7 +138,6 @@ OWNER (root)
 | Issue | Impact | Fix |
 |-------|--------|-----|
 | No rate limiting | Brute force possible | Add rate limiting middleware |
-| No CAPTCHA/Turnstile | Bot abuse possible | Add Turnstile verification |
 | No audit logging | No admin action trail | Add audit log table + middleware |
 | CORS too permissive | `*` origin allowed | Restrict to `APP_BASE_URL` |
 | No IP-based blocking | DDoS vulnerability | Add IP-based rate limiting |
@@ -147,12 +146,9 @@ OWNER (root)
 
 ## 5. Required Security Enhancements
 
-### 1. CAPTCHA / Turnstile Integration
+### 1. CAPTCHA / Turnstile
 
-**Implementation Required:**
-- Add Turnstile widget to sensitive forms (login, link redemption, admin actions)
-- Verify token in Edge Functions via Cloudflare Turnstile API
-- Add `x-turnstile-token` header to requests
+Cloudflare Turnstile не используется. Защита от злоупотреблений обеспечивается серверной проверкой сессий (`requireAppSession`), ролью `owner` в Edge Functions, RLS-политиками и лимитом устройств. При необходимости можно добавить серверный rate limiting отдельно.
 
 ### 2. Rate Limiting
 
@@ -181,7 +177,6 @@ CREATE TABLE admin_audit_log (
 
 **Requirements:**
 - Owner/Trainer can reset client devices
-- Requires Turnstile verification
 - Logs to audit log
 - Revokes all device sessions
 
@@ -217,7 +212,6 @@ CREATE TABLE admin_audit_log (
 | Disabled link access | 403 ACCESS_DISABLED |
 | Device limit exceeded | 403 DEVICE_LIMIT_REACHED |
 | Invalid token format | 400 INVALID_INPUT |
-| Missing Turnstile token | 400 TURNSTILE_REQUIRED |
 | Rate limit exceeded | 429 TOO_MANY_REQUESTS |
 | Invalid bootstrap secret | 403 BOOTSTRAP_FORBIDDEN |
 | Non-owner deletes user | 403 ROLE_NOT_ALLOWED |
@@ -227,7 +221,6 @@ CREATE TABLE admin_audit_log (
 ## 7. Implementation Checklist
 
 ### Immediate (Critical)
-- [ ] Add Turnstile verification to `redeem-link`, `create-link`, `delete-user`
 - [ ] Add rate limiting middleware to all Edge Functions
 - [ ] Restrict CORS to `APP_BASE_URL` only
 - [ ] Add `admin_audit_log` table and migration
@@ -235,14 +228,12 @@ CREATE TABLE admin_audit_log (
 
 ### High Priority
 - [ ] Add rate limiting middleware to Edge Functions
-- [ ] Add Turnstile to sensitive operations
 - [ ] Implement secure device reset endpoint
 - [ ] Add audit logging to all admin functions
 - [ ] Add IP-based rate limiting
 
 ### Medium Priority
 - [ ] Add missing RLS policies for `access_links`, `devices`, `app_sessions`
-- [ ] Add device reset endpoint with Turnstile
 - [ ] Add IP-based blocking for repeated violations
 - [ ] Add request validation middleware
 

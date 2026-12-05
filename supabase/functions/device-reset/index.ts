@@ -1,4 +1,4 @@
-import { adminClient, jsonResponse, preflight, requireAppSession, verifyTurnstile, logAdminAction } from '../_shared/auth.ts'
+import { adminClient, jsonResponse, preflight, requireAppSession, logAdminAction } from '../_shared/auth.ts'
 
 Deno.serve(async (req) => {
   const options = preflight(req)
@@ -11,12 +11,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json()
     const userId = String(body.userId ?? '')
-    const turnstileToken = String(body.turnstileToken ?? '')
     if (!userId) return jsonResponse({ error: 'USER_ID_REQUIRED' }, 400)
-
-    // Verify Turnstile token
-    const turnstileValid = await verifyTurnstile(turnstileToken)
-    if (!turnstileValid) return jsonResponse({ error: 'TURNSTILE_FAILED' }, 400)
 
     // Get all access_links for this user
     const { data: links, error: linksError } = await admin
@@ -46,7 +41,6 @@ Deno.serve(async (req) => {
     await logAdminAction(admin, session.userId, 'DEVICE_RESET', userId, {
       link_count: linkIds.length,
       device_count: deviceCount,
-      turnstile_verified: true,
     })
 
     return jsonResponse({ success: true, devicesRemoved: deviceCount, linksAffected: linkIds.length })

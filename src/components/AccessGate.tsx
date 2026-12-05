@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { PageBack } from './PageBack'
+import { PublicComments } from './PublicComments'
 import { App } from '../App'
 import { OwnerAdmin } from './OwnerAdmin'
 import { checkCurrentAccess, redeemCurrentLink, redeemProgramInvite, startCurrentTrial, type GateState } from '../lib/access'
-import { signInAnonymously } from '../lib/auth'
+import { signInAnonymously, signUpWithEmail } from '../lib/auth'
+import { supabase, supabaseConfigured } from '../lib/supabase'
 import { MONTHLY_PRICE_RUB, TRIAL_DAYS } from '../lib/subscription'
 import { t } from '../i18n'
 
 function routeAccess() {
   const params = new URLSearchParams(window.location.search)
-  const pathMatch = window.location.pathname.match(/^\/(owner|j)\/([^/]+)\/?$/)
+  const pathMatch = window.location.pathname.match(/^\/(owner|j|public|p)\/([^/]+)\/?$/)
   let pathToken = pathMatch?.[2] ?? ''
   try { pathToken = decodeURIComponent(pathToken) } catch { pathToken = pathMatch?.[2] ?? '' }
   return {
     token: params.get('token') ?? pathToken,
     programInvite: pathMatch?.[1] === 'j',
     ownerRoute: params.get('type') === 'owner' || window.location.pathname === '/admin' || pathMatch?.[1] === 'owner',
+    publicRoute: pathMatch?.[1] === 'public' || pathMatch?.[1] === 'p',
+    publicToken: (pathMatch?.[1] === 'public' || pathMatch?.[1] === 'p') ? pathToken : '',
   }
 }
 
@@ -23,11 +28,18 @@ export function AccessGate() {
   const [token, setToken] = useState(() => routeAccess().token)
   const [redeeming, setRedeeming] = useState(false)
   const [startingTrial, setStartingTrial] = useState(false)
+  const [registering, setRegistering] = useState(false)
+  const [showRegister, setShowRegister] = useState(false)
+  const [regEmail, setRegEmail] = useState('')
+  const [regPassword, setRegPassword] = useState('')
   const [redeemError, setRedeemError] = useState(false)
   const [trialError, setTrialError] = useState('')
-  const [browseOnly, setBrowseOnly] = useState(false)
+  const [registerError, setRegisterError] = useState('')
+  const [publicProgram, setPublicProgram] = useState<{ program: Record<string, unknown>; days: Array<Record<string, unknown>>; comments: Array<Record<string, unknown>> } | null>(null)
+  const [publicLoading, setPublicLoading] = useState(false)
+  const [publicError, setPublicError] = useState('')
   const tokenHandled = useRef(false)
-  const { ownerRoute } = routeAccess()
+  const { ownerRoute, publicRoute, publicToken } = routeAccess()
 
   const redeem = useCallback(async (value: string, programInvite = false) => {
     setRedeeming(true)
@@ -58,9 +70,36 @@ export function AccessGate() {
       await startCurrentTrial(accessToken)
       setAccess(await checkCurrentAccess())
     } catch (error) {
-      setTrialError(error instanceof Error ? error.message : t('access.trialError'))
+      const message = error instanceof Error ? error.message : t('access.trialError')
+      if (message === 'ANONYMOUS_TRIAL_NOT_ALLOWED') {
+        setShowRegister(true)
+        setTrialError(t('access.anonymousTrialNotAllowed'))
+      } else {
+        setTrialError(message)
+      }
     } finally {
       setStartingTrial(false)
+    }
+  }
+
+  const registerAndStartTrial = async () => {
+    if (!regEmail.trim() || !regPassword.trim()) {
+      setRegisterError(t('access.registerFillFields'))
+      return
+    }
+    setRegistering(true)
+    setRegisterError('')
+    try {
+      const accessToken = await signUpWithEmail(regEmail.trim(), regPassword.trim())
+      await startCurrentTrial(accessToken)
+      setShowRegister(false)
+      setRegEmail('')
+      setRegPassword('')
+      setAccess(await checkCurrentAccess())
+    } catch (error) {
+      setRegisterError(error instanceof Error ? error.message : t('access.registerError'))
+    } finally {
+      setRegistering(false)
     }
   }
 
@@ -74,11 +113,30 @@ export function AccessGate() {
       }
       return () => { cancelled = true }
     }
-    void checkCurrentAccess().then((result) => {
-      if (!cancelled) setAccess(result)
-    })
+    if (route.publicRoute && route.publicToken && supabaseConfigured && supabase) {
+      const client = supabase
+      const loadPublic = async () => {
+        setPublicLoading(true)
+        try {
+          const { data, error } = await client.functions.invoke('program-public', {
+            body: { token: route.publicToken },
+          })
+          if (error) throw new Error(String((error as { message?: string }).message || 'PUBLIC_LOAD_FAILED'))
+          if (!cancelled) setPublicProgram(data)
+        } catch (caught) {
+          if (!cancelled) setPublicError(caught instanceof Error ? caught.message : t('access.redeemError'))
+        } finally {
+          if (!cancelled) setPublicLoading(false)
+        }
+      }
+      void loadPublic()
+    } else {
+      void checkCurrentAccess().then((result) => {
+        if (!cancelled) setAccess(result)
+      })
+    }
     return () => { cancelled = true }
-  }, [redeem])
+  }, [redeem, publicRoute, publicToken])
 
   if (import.meta.env.DEV && ownerRoute) {
     return (
@@ -103,7 +161,100 @@ export function AccessGate() {
     return <main className="app-content"><section className="surface empty-state">{t('access.checking')}</section></main>
   }
 
-  if (browseOnly && !ownerRoute) return <App publicMode />
+  if (publicRoute && publicProgram) {
+    const program = publicProgram.program as {
+      id: string
+      title: string
+      description: string | null
+      version: number
+      createdAt: string
+    }
+    const days = publicProgram.days as Array<{
+      id: string
+      title: string
+      items: Array<{
+        id: string
+        exerciseId: string
+        exercise: { name_ru?: string; name_latin?: string } | null
+        sets: number | null
+        repsFrom: number | null
+        repsTo: number | null
+        weight: number | null
+        restSeconds: number | null
+        instruction: string | null
+        videoUrl: string | null
+        comment: string | null
+        sortOrder: number
+      }>
+    }>
+    const comments = publicProgram.comments as Array<{
+      id: string
+      authorName: string
+      text: string
+      createdAt: string
+    }>
+    return (
+      <main className="app-content">
+        <section className="surface public-program">
+          <PageBack onClick={() => setPublicProgram(null)} title={program.title} />
+          <h1>{program.title}</h1>
+          {program.description && <p className="muted">{program.description}</p>}
+          <div className="public-program-meta">
+            <span>{t('public.programVersion', { version: program.version })}</span>
+            <span>
+              {t('public.published', { date: new Date(program.createdAt).toLocaleDateString('ru-RU') })}
+            </span>
+          </div>
+          {days.length === 0 && (
+            <div className="surface empty-state">{t('public.noDays')}</div>
+          )}
+          {days.map((day) => (
+            <section className="surface public-day" key={day.id}>
+              <h2>{day.title}</h2>
+              {day.items.length === 0 && <p className="muted">{t('public.noExercises')}</p>}
+              {day.items.map((item) => (
+                <div className="public-exercise" key={item.id}>
+                  <div className="public-exercise-head">
+                    <strong>{item.exercise?.name_ru ?? item.exerciseId}</strong>
+                    <span className="muted">{item.exercise?.name_latin ? `· ${item.exercise.name_latin}` : ''}</span>
+                  </div>
+                  <div className="public-exercise-meta">
+                    {item.sets && <span>{t('program.sets')}: {item.sets}</span>}
+                    {item.repsFrom && item.repsTo && (
+                      <span>{t('program.repsFrom')}: {item.repsFrom} — {t('program.repsTo')}: {item.repsTo}</span>
+                    )}
+                    {item.weight && item.weight > 0 && <span>{t('program.weight')}: {item.weight} {t('common.kg')}</span>}
+                    {item.restSeconds && <span>{t('program.rest')}: {item.restSeconds}с</span>}
+                  </div>
+                  {item.instruction && <p className="muted">{item.instruction}</p>}
+                  {item.videoUrl && (
+                    <a href={item.videoUrl} target="_blank" rel="noreferrer" className="muted">
+                      {t('program.video')}
+                    </a>
+                  )}
+                  {item.comment && <p className="muted">{item.comment}</p>}
+                </div>
+              ))}
+            </section>
+          ))}
+          <h3>{t('public.commentsTitle')}</h3>
+          <PublicComments token={publicToken} comments={comments} />
+        </section>
+      </main>
+    )
+  }
+
+  if (publicRoute && publicLoading) {
+    return <main className="app-content"><section className="surface empty-state">{t('common.loading')}</section></main>
+  }
+
+  if (publicRoute && publicError) {
+    return (
+      <main className="app-content">
+        <section className="surface empty-state">{publicError}</section>
+      </main>
+    )
+  }
 
   return (
     <main className="app-content">
@@ -115,10 +266,47 @@ export function AccessGate() {
           : <p className="muted">{t('access.paymentNotConfigured', { price: MONTHLY_PRICE_RUB.toLocaleString('ru-RU') })}</p>}
         {redeemError && <p className="error-text" role="alert">{t('access.redeemError')}</p>}
         {trialError && <p className="error-text" role="alert">{trialError}</p>}
-        {!access.expiredKind && (
+        {!showRegister && !access.expiredKind && (
           <button className="button button--dark button--wide" onClick={() => void startTrial()} disabled={startingTrial || redeeming}>
             {startingTrial ? t('common.loading') : t('access.startTrial')}
           </button>
+        )}
+        {showRegister && (
+          <>
+            <h3>{t('access.registerTitle')}</h3>
+            <p className="muted">{t('access.registerHint')}</p>
+            <form onSubmit={(event) => { event.preventDefault(); void registerAndStartTrial() }} className="register-form">
+              <label htmlFor="register-email">{t('access.registerEmail')}</label>
+              <input
+                id="register-email"
+                type="email"
+                className="program-comment"
+                autoComplete="email"
+                value={regEmail}
+                onChange={(event) => setRegEmail(event.target.value)}
+                placeholder={t('access.registerEmailPlaceholder')}
+              />
+              <label htmlFor="register-password">{t('access.registerPassword')}</label>
+              <input
+                id="register-password"
+                type="password"
+                className="program-comment"
+                autoComplete="new-password"
+                value={regPassword}
+                onChange={(event) => setRegPassword(event.target.value)}
+                placeholder={t('access.registerPasswordPlaceholder')}
+              />
+              {registerError && <p className="error-text" role="alert">{registerError}</p>}
+              <div className="button-pair">
+                <button className="button button--dark button--wide" type="submit" disabled={registering || startingTrial || redeeming}>
+                  {registering ? t('common.loading') : t('access.registerAndStart')}
+                </button>
+                <button className="button button--light button--wide" type="button" onClick={() => setShowRegister(false)}>
+                  {t('common.cancel')}
+                </button>
+              </div>
+            </form>
+          </>
         )}
         <form onSubmit={(event) => { event.preventDefault(); void redeem(token) }}>
           <label htmlFor="access-token">{t('access.linkHint')}</label>
@@ -134,7 +322,6 @@ export function AccessGate() {
             {redeeming ? t('common.loading') : t('access.redeem')}
           </button>
         </form>
-        <button className="button button--light button--wide" onClick={() => setBrowseOnly(true)}>{t('access.browseOnly')}</button>
       </section>
     </main>
   )

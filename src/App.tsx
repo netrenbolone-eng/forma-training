@@ -16,7 +16,6 @@ import { metaGet } from './lib/idb'
 import { getProgramDayTitle, MAX_PROGRAM_DAYS } from './lib/programDays'
 import { loadCustomExercises } from './lib/customExercises'
 import { buildHistoryPoints } from './lib/history'
-import { Turnstile, useTurnstile } from './components/Turnstile'
 import { MONTHLY_PRICE_RUB, trialDaysRemaining } from './lib/subscription'
 
 const Atlas3D = lazy(() => import('./components/Atlas3D').then((module) => ({ default: module.Atlas3D })))
@@ -72,8 +71,6 @@ export function App({ publicMode = false, trialUntil }: { publicMode?: boolean; 
   const [lastSet, setLastSet] = useState<{ weight: number; reps: number } | null>(null)
   const [customExercises, setCustomExercises] = useState<ExerciseRecord[]>([])
   const [customExerciseFormOpen, setCustomExerciseFormOpen] = useState(false)
-  const { token: inviteTurnstileToken, expired: inviteTurnstileExpired, reset: resetInviteTurnstile, onVerify: onInviteTurnstileVerify, onExpire: onInviteTurnstileExpire, onError: onInviteTurnstileError } = useTurnstile()
-
   const allExercises = useMemo(() => [...catalogue, ...customExercises], [customExercises])
   const readOnlyRole = role === 'client' || role === 'guest'
   const visibleHistoryLogs = useMemo(() => {
@@ -446,9 +443,7 @@ export function App({ publicMode = false, trialUntil }: { publicMode?: boolean; 
 
   const copyInvite = async () => {
     if (!supabase) { notify(t('trainer.inviteNeedsBackend')); return }
-    if (!inviteTurnstileToken) { notify(t('admin.turnstileExpired')); return }
-    const { data, error } = await supabase.functions.invoke('create-link', { body: { role: 'client', trialDays: 10, deviceLimit: 2, turnstileToken: inviteTurnstileToken } })
-    resetInviteTurnstile()
+    const { data, error } = await supabase.functions.invoke('create-link', { body: { role: 'client', trialDays: 10, deviceLimit: 2 } })
     if (error || !data?.url) { notify(error ? fnErrorText(error, t) : t('trainer.inviteError')); return }
     setInviteUrl(data.url)
     try { await navigator.clipboard.writeText(data.url); notify(t('common.copied')) }
@@ -844,7 +839,7 @@ export function App({ publicMode = false, trialUntil }: { publicMode?: boolean; 
             </section>
               </>
             )}
-            <section className="surface invite-card"><span className="muted">{t('trainer.inviteTitle')}</span><strong className="invite-url">{inviteUrl || t('trainer.inviteDescription')}</strong><div className="turnstile-wrapper"><Turnstile onVerify={onInviteTurnstileVerify} onExpire={onInviteTurnstileExpire} onError={onInviteTurnstileError} />{inviteTurnstileExpired && <p className="turnstile-error">{t('admin.turnstileExpired')}</p>}</div><button className="button button--dark button--wide" onClick={copyInvite} disabled={!inviteTurnstileToken}><Icon name="copy" size={18} />{t('trainer.copy')}</button></section>
+            <section className="surface invite-card"><span className="muted">{t('trainer.inviteTitle')}</span><strong className="invite-url">{inviteUrl || t('trainer.inviteDescription')}</strong><button className="button button--dark button--wide" onClick={copyInvite}><Icon name="copy" size={18} />{t('trainer.copy')}</button></section>
             <button className="button button--light button--wide new-program" onClick={() => clients[0] ? startNewProgram(clients[0].id) : beginProgramCreation()}>{t('common.newProgram')}</button>
             {trainerConfirm && (
               <div className="modal-overlay" onClick={() => setTrainerConfirm(null)}>

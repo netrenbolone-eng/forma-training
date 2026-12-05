@@ -3,14 +3,14 @@ import { z } from 'https://esm.sh/zod@3.25.76'
 
 export const corsHeaders = {
   'Access-Control-Allow-Origin': Deno.env.get('APP_BASE_URL') ?? '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-bootstrap-secret, x-turnstile-token',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-bootstrap-secret',
   'Access-Control-Allow-Methods': 'POST, OPTIONS, DELETE',
 }
 
-export function jsonResponse(body: unknown, status = 200) {
+export function jsonResponse(body: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8' },
+    headers: { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8', ...extraHeaders },
   })
 }
 
@@ -100,24 +100,8 @@ export function errorStatus(error: unknown): number {
   const message = error instanceof Error ? error.message : String(error)
   if (message.startsWith('AUTH')) return 401
   if (message === 'ACCESS_CLOSED' || message.includes('LINK') || message === 'ACCESS_DISABLED' || message === 'ACCESS_EXPIRED') return 403
+  if (message === 'ANONYMOUS_TRIAL_NOT_ALLOWED') return 403
   return 400
-}
-
-export async function verifyTurnstile(token: string): Promise<boolean> {
-  const secret = Deno.env.get('TURNSTILE_SECRET_KEY')
-  if (!secret || !token) return false
-  try {
-    const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ secret, response: token }),
-      signal: AbortSignal.timeout(8000),
-    })
-    const result = await response.json()
-    return result.success === true
-  } catch {
-    return false
-  }
 }
 
 const RATE_LIMIT_WINDOW_MS = 60_000

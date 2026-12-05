@@ -38,6 +38,14 @@ export async function signInAnonymously(): Promise<string> {
   return data.session.access_token
 }
 
+export async function signUpWithEmail(email: string, password: string): Promise<string> {
+  if (!supabaseConfigured || !supabase) throw new Error(t('access.backendMissing'))
+  const { data, error } = await supabase.auth.signUp({ email, password })
+  if (error) throw new Error(error.message)
+  if (!data.session?.access_token) throw new Error('SIGNUP_SESSION_MISSING')
+  return data.session.access_token
+}
+
 export async function fetchMe(): Promise<Me | null> {
   if (!supabase) return null
   try {

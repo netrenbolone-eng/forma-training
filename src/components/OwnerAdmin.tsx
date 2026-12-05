@@ -3,7 +3,6 @@ import { supabase } from '../lib/supabase'
 import { Icon } from './Icons'
 import { BrandLockup } from './BrandLockup'
 import { t } from '../i18n'
-import { Turnstile, useTurnstile } from './Turnstile'
 import { fnErrorText } from '../lib/fn'
 
 type AccessLink = {
@@ -66,7 +65,6 @@ export function OwnerAdmin() {
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
   const [resetTarget, setResetTarget] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<{ kind: ConfirmKind; id: string; target: string; targetPaidUntil?: string; targetDeviceLimit?: number } | null>(null)
-  const { token: turnstileToken, expired: turnstileExpired, reset: resetTurnstile, onVerify, onExpire, onError } = useTurnstile()
 
   const load = useCallback(async () => {
     if (!supabase) { setLoading(false); return }
@@ -105,13 +103,12 @@ export function OwnerAdmin() {
     setBusy(true)
     setNotice('')
     const { data, error } = await supabase.functions.invoke('create-link', {
-      body: { role: newRole, paidUntil, deviceLimit, userId: userId || null, turnstileToken },
+      body: { role: newRole, paidUntil, deviceLimit, userId: userId || null },
     })
     setBusy(false)
-    if (error) { setNotice(fnErrorText(error, t)); resetTurnstile(); return }
+    if (error) { setNotice(fnErrorText(error, t)); return }
     setInviteUrl(String(data.url))
     setUserId('')
-    resetTurnstile()
     setNoticeWithReset(t('admin.linkCreated', { role: newRole === 'user' ? t('admin.roleUser') : t('admin.roleClient') }))
     await load()
   }
@@ -131,7 +128,6 @@ export function OwnerAdmin() {
     const { error } = await supabase.functions.invoke('set-link-status', { body: { linkId: id, active: kind === 'enable' } })
     setBusy(false)
     setConfirm(null)
-    resetTurnstile()
     if (error) { setNotice(fnErrorText(error, t)); return }
     setNoticeWithReset(kind === 'enable' ? t('trainer.accessEnabled') : t('trainer.accessDisabled'))
     await load()
@@ -155,7 +151,6 @@ export function OwnerAdmin() {
     const { error } = await supabase.functions.invoke('set-link-status', { body: { linkId: id, paidUntil: targetPaidUntil, deviceLimit: targetDeviceLimit } })
     setBusy(false)
     setConfirm(null)
-    resetTurnstile()
     if (error) { setNotice(fnErrorText(error, t)); return }
     setNoticeWithReset(t('admin.linkExtended', { date: new Date(targetPaidUntil).toLocaleDateString('ru-RU'), limit: targetDeviceLimit }))
     await load()
@@ -168,11 +163,10 @@ export function OwnerAdmin() {
   const confirmDelete = async () => {
     if (!supabase || !deleteTarget) return
     setBusy(true)
-    const { error } = await supabase.functions.invoke('delete-user', { body: { userId: deleteTarget, turnstileToken } })
+    const { error } = await supabase.functions.invoke('delete-user', { body: { userId: deleteTarget } })
     setBusy(false)
-    if (error) { setNotice(fnErrorText(error, t)); resetTurnstile(); return }
+    if (error) { setNotice(fnErrorText(error, t)); return }
     setDeleteTarget(null)
-    resetTurnstile()
     setNoticeWithReset(t('admin.userDeleted'))
     await load()
   }
@@ -184,11 +178,10 @@ export function OwnerAdmin() {
   const confirmReset = async () => {
     if (!supabase || !resetTarget) return
     setBusy(true)
-    const { error } = await supabase.functions.invoke('device-reset', { body: { userId: resetTarget, turnstileToken } })
+    const { error } = await supabase.functions.invoke('device-reset', { body: { userId: resetTarget } })
     setBusy(false)
-    if (error) { setNotice(fnErrorText(error, t)); resetTurnstile(); return }
+    if (error) { setNotice(fnErrorText(error, t)); return }
     setResetTarget(null)
-    resetTurnstile()
     setNoticeWithReset(t('admin.devicesReset'))
     await load()
   }
@@ -217,10 +210,6 @@ export function OwnerAdmin() {
               <label>{t('admin.userId')}<input type="text" placeholder={t('admin.userIdPlaceholder')} value={userId} onChange={(e) => setUserId(e.target.value)} /></label>
               <label>{t('admin.paidUntil')}<input type="date" value={paidUntil} onChange={(event) => setPaidUntil(event.target.value)} /></label>
               <label>{t('admin.deviceLimit')}<input type="number" min={1} max={10} value={deviceLimit} onChange={(event) => setDeviceLimit(Math.max(1, Number(event.target.value)))} /></label>
-              <div className="turnstile-wrapper">
-                <Turnstile onVerify={onVerify} onExpire={onExpire} onError={onError} />
-                {turnstileExpired && <p className="turnstile-error">{t('admin.turnstileExpired')}</p>}
-              </div>
               <button className="button button--dark button--wide" onClick={() => void create()} disabled={busy}>{busy ? t('common.loading') : t('admin.createLink')}</button>
               {inviteUrl && <div className="invite-result"><strong>{inviteUrl}</strong><button className="button button--light button--wide" onClick={() => void copy(inviteUrl)}><Icon name="copy" />{t('trainer.copy')}</button></div>}
             </section>
@@ -280,7 +269,6 @@ export function OwnerAdmin() {
           <div className="modal-overlay" onClick={() => setDeleteTarget(null)}>
             <div className="modal" onClick={(e) => e.stopPropagation()}>
               <h3>{t('admin.deleteConfirm')}</h3>
-              <Turnstile onVerify={onVerify} onExpire={onExpire} onError={onError} />
               <div className="modal-actions">
                 <button className="button button--light" onClick={() => setDeleteTarget(null)}>{t('common.cancel')}</button>
                 <button className="button button--dark" onClick={() => void confirmDelete()} disabled={busy}>{busy ? t('common.loading') : t('common.confirm')}</button>
@@ -292,7 +280,6 @@ export function OwnerAdmin() {
           <div className="modal-overlay" onClick={() => setResetTarget(null)}>
             <div className="modal" onClick={(e) => e.stopPropagation()}>
               <h3>{t('admin.resetDevicesConfirm')}</h3>
-              <Turnstile onVerify={onVerify} onExpire={onExpire} onError={onError} />
               <div className="modal-actions">
                 <button className="button button--light" onClick={() => setResetTarget(null)}>{t('common.cancel')}</button>
                 <button className="button button--dark" onClick={() => void confirmReset()} disabled={busy}>{busy ? t('common.loading') : t('common.confirm')}</button>

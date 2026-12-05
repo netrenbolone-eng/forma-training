@@ -1,4 +1,4 @@
-import { adminClient, jsonResponse, preflight, randomToken, requireAppSession, sha256, logAdminAction, verifyTurnstile } from '../_shared/auth.ts'
+import { adminClient, jsonResponse, preflight, randomToken, requireAppSession, sha256, logAdminAction } from '../_shared/auth.ts'
 
 Deno.serve(async (req) => {
   const options = preflight(req)
@@ -8,7 +8,6 @@ Deno.serve(async (req) => {
     const admin = adminClient()
     const session = await requireAppSession(req, admin)
     const body = await req.json()
-    if (!await verifyTurnstile(String(body.turnstileToken ?? ''))) return jsonResponse({ error: 'TURNSTILE_FAILED' }, 403)
     const role = String(body.role ?? '')
     const allowed = (session.role === 'owner' && (role === 'user' || role === 'client')) || (session.role === 'user' && role === 'client')
     if (!allowed) return jsonResponse({ error: 'ROLE_NOT_ALLOWED' }, 403)

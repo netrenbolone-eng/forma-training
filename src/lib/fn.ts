@@ -33,8 +33,6 @@ export const FN_ERROR_KEYS: Record<string, string> = {
   ACCESS_EXPIRED: 'access.expired',
   ROLE_NOT_ALLOWED: 'common.actionBlocked',
   FORBIDDEN: 'common.actionBlocked',
-  NOTHING_TO_UPDATE: 'admin.nothingToUpdate',
-  TURNSTILE_FAILED: 'admin.turnstileExpired',
   INVALID_INPUT: 'admin.invalidInput',
   INVALID_DATE: 'admin.invalidDate',
   SESSION_REGISTER_FAILED: 'admin.sessionError',
