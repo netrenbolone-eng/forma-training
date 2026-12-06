@@ -7,3 +7,4 @@ dist
 .env.edge
 android/
 supabase/.temp/
+.wrangler/

@@ -6,6 +6,8 @@ command = "npm run build"
 
 [assets]
 directory = "./dist"
+# Deep links such as /p/<token>, /owner/<token>, /j/<token> and /admin are handled by the SPA router.
+not_found_handling = "single-page-application"
 
 [observability]
 enabled = true
