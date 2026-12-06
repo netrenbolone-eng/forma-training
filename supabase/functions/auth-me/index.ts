@@ -30,8 +30,11 @@ Deno.serve(async (req) => {
     if (action === 'switch') {
       const linkId = String(body.linkId ?? '')
       if (!linkId) return jsonResponse({ error: 'LINK_ID_REQUIRED' }, 400)
-      const { error } = await admin.rpc('app_switch_role', { p_link_id: linkId })
-      if (error) return jsonResponse({ error: error.message || 'SWITCH_FAILED' }, 403)
+      const { error } = await admin.rpc('app_switch_role', { p_user_id: session.userId, p_link_id: linkId })
+      if (error) {
+        const known = /LINK_NOT_FOUND|LINK_NOT_AVAILABLE|ACCESS_DISABLED/.exec(error.message ?? '')
+        return jsonResponse({ error: known ? known[0] : 'SWITCH_FAILED' }, 403)
+      }
       return jsonResponse({ ok: true })
     }
 
