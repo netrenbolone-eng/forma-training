@@ -1,41 +1,94 @@
--- Forward-only migration for public_comment_rate_limits schema migration.
--- Handles all possible schema states:
---   State 1: Table does not exist → creates with new schema.
---   State 2: Table exists with complete new schema → idempotent, no structural changes.
---   State 3: Table exists with legacy schema (count, window_start, updated_at) → archives
---            legacy data, adds missing columns, drops legacy columns.
---   State 4: Table exists with partial schema → adds missing columns.
---   State 5: Migration 002 already applied or not applied → both handled safely.
+-- Forward-only migration: converts public_comment_rate_limits to the sliding-window
+-- event schema (id uuid PK, token_hash, sender_hash, created_at) and (re)creates the RPC.
 --
--- Legacy data preservation:
---   The legacy schema stores aggregate counters (count, window_start), not individual
---   sliding-window events. These cannot be meaningfully converted to event rows.
---   Before dropping legacy columns, the entire legacy table is archived under a
---   clearly named archive table. The archive operation is safe and does not overwrite
---   an existing archive table.
+-- Table states handled:
+--   - missing                      -> created with the event schema
+--   - already conforming           -> left untouched (idempotent)
+--   - legacy (count/window_start) or any other non-conforming shape (missing columns,
+--     primary key on other columns, nullable id, ...)
+--                                  -> the WHOLE table is renamed to a unique archive table
+--                                     (no copy, no row is deleted), then a fresh table is created.
+--
+-- Legacy rows are aggregate counters, not individual events, so they cannot be converted.
+-- Rename is used instead of "create table if not exists ... as select": a name collision
+-- raises an error instead of silently skipping the archive.
 
--- Archive existing table if it has legacy columns (before any structural changes).
 do $$
+declare
+  v_conforming boolean;
+  v_suffix text;
 begin
+  if to_regclass('public.public_comment_rate_limits') is null then
+    return;
+  end if;
+
+  select
+    -- exactly the expected columns with expected types and NOT NULL
+    (
+      select count(*) = 4 from pg_attribute a
+      where a.attrelid = 'public.public_comment_rate_limits'::regclass
+        and a.attnum > 0 and not a.attisdropped
+        and (a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull) in (
+          ('id', 'uuid', true),
+          ('token_hash', 'text', true),
+          ('sender_hash', 'text', true),
+          ('created_at', 'timestamp with time zone', true)
+        )
+    )
+    and (
+      select count(*) = 4 from pg_attribute a
+      where a.attrelid = 'public.public_comment_rate_limits'::regclass
+        and a.attnum > 0 and not a.attisdropped
+    )
+    -- primary key is exactly (id)
+    and exists (
+      select 1 from pg_constraint c
+      where c.conrelid = 'public.public_comment_rate_limits'::regclass
+        and c.contype = 'p'
+        and c.conkey = array[(
+          select attnum from pg_attribute
+          where attrelid = c.conrelid and attname = 'id')]
+    )
+  into v_conforming;
+
+  if v_conforming then
+    return;
+  end if;
+
+  -- Unique archive name; the random part makes a same-second collision practically impossible
+  -- and a plain rename fails loudly if the name is somehow taken.
+  v_suffix := to_char(clock_timestamp(), 'YYYYMMDDHH24MISS') || '_' || substr(md5(random()::text), 1, 6);
+
+  -- Free the constraint/index names the new table will use.
   if exists (
-    select 1 from information_schema.tables
-    where table_schema = 'public'
-      and table_name = 'public_comment_rate_limits'
-  ) and exists (
-    select 1 from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'public_comment_rate_limits'
-      and column_name = 'count'
+    select 1 from pg_constraint
+    where conrelid = 'public.public_comment_rate_limits'::regclass and contype = 'p'
   ) then
-    -- Archive legacy table with a timestamped name; IF NOT EXISTS prevents overwrite.
     execute format(
-      'create table if not exists public.public_comment_rate_limits_legacy_archive_%s as select * from public.public_comment_rate_limits',
-      to_char(now(), 'YYYYMMDDHH24MISS')
+      'alter table public.public_comment_rate_limits rename constraint %I to %I',
+      (select conname from pg_constraint
+        where conrelid = 'public.public_comment_rate_limits'::regclass and contype = 'p'),
+      'pcrl_archive_pk_' || v_suffix
     );
   end if;
+  execute 'drop index if exists public.public_comment_rate_limits_token_idx';
+  execute 'drop index if exists public.public_comment_rate_limits_token_created_idx';
+  execute 'drop index if exists public.public_comment_rate_limits_token_sender_created_idx';
+
+  execute format(
+    'alter table public.public_comment_rate_limits rename to %I',
+    'public_comment_rate_limits_legacy_archive_' || v_suffix
+  );
+  execute format(
+    'alter table public.%I enable row level security',
+    'public_comment_rate_limits_legacy_archive_' || v_suffix
+  );
+  execute format(
+    'revoke all on public.%I from public, anon, authenticated',
+    'public_comment_rate_limits_legacy_archive_' || v_suffix
+  );
 end $$;
 
--- Create table with new schema if it does not exist.
 create table if not exists public.public_comment_rate_limits (
   id uuid primary key default gen_random_uuid(),
   token_hash text not null,
@@ -43,97 +96,14 @@ create table if not exists public.public_comment_rate_limits (
   created_at timestamptz not null default now()
 );
 
--- Add missing columns conditionally for legacy/partial schemas.
-do $$
-begin
-  if not exists (
-    select 1 from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'public_comment_rate_limits'
-      and column_name = 'id'
-  ) then
-    alter table public.public_comment_rate_limits
-      add column id uuid;
-  end if;
-end $$;
-
-do $$
-begin
-  if not exists (
-    select 1 from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'public_comment_rate_limits'
-      and column_name = 'token_hash'
-  ) then
-    alter table public.public_comment_rate_limits
-      add column token_hash text not null default '';
-  end if;
-end $$;
-
-do $$
-begin
-  if not exists (
-    select 1 from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'public_comment_rate_limits'
-      and column_name = 'sender_hash'
-  ) then
-    alter table public.public_comment_rate_limits
-      add column sender_hash text not null default '';
-  end if;
-end $$;
-
-do $$
-begin
-  if not exists (
-    select 1 from information_schema.columns
-    where table_schema = 'public'
-      and table_name = 'public_comment_rate_limits'
-      and column_name = 'created_at'
-  ) then
-    alter table public.public_comment_rate_limits
-      add column created_at timestamptz not null default now();
-  end if;
-end $$;
-
--- Ensure id is a primary key if it was just added and no PK exists yet.
-do $$
-begin
-  if not exists (
-    select 1 from information_schema.table_constraints
-    where table_schema = 'public'
-      and table_name = 'public_comment_rate_limits'
-      and constraint_type = 'PRIMARY KEY'
-  ) then
-    alter table public.public_comment_rate_limits
-      add primary key (id);
-  end if;
-end $$;
-
--- Drop legacy columns only after new columns exist and legacy data is archived.
-alter table public.public_comment_rate_limits drop column if exists count;
-alter table public.public_comment_rate_limits drop column if exists window_start;
-alter table public.public_comment_rate_limits drop column if exists updated_at;
-
--- Drop old-style index if it exists.
-drop index if exists public_comment_rate_limits_token_idx;
-
--- Create indexes for sliding-window lookups (columns now guaranteed to exist).
 create index if not exists public_comment_rate_limits_token_created_idx
   on public.public_comment_rate_limits(token_hash, created_at);
 create index if not exists public_comment_rate_limits_token_sender_created_idx
   on public.public_comment_rate_limits(token_hash, sender_hash, created_at);
 
--- Ensure RLS is enabled.
 alter table public.public_comment_rate_limits enable row level security;
-
--- Remove any existing public policies.
 drop policy if exists public_comment_rate_limits_all on public.public_comment_rate_limits;
-
--- Revoke all access from public roles.
 revoke all on public.public_comment_rate_limits from public, anon, authenticated;
-
--- Grant minimum required privileges to service_role.
 grant select, insert, delete on public.public_comment_rate_limits to service_role;
 
 -- Create or replace the rate-limit RPC function.

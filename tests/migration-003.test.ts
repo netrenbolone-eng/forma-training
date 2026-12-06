@@ -36,89 +36,39 @@ describe('Migration 003 — public_comment_rate_limits schema migration', () => 
     })
   })
 
-  describe('Legacy schema migration (table exists with count, window_start, updated_at)', () => {
-    it('archives legacy table before structural changes', () => {
-      expect(migrationSql).toContain('public_comment_rate_limits_legacy_archive_')
-      expect(migrationSql).toContain('create table if not exists')
-      expect(migrationSql).toContain('as select * from public.public_comment_rate_limits')
+  describe('Legacy / non-conforming table (behaviour is verified on real PostgreSQL by `npm run test:db`)', () => {
+    it('detects a conforming table via the catalog (columns, types, NOT NULL, PK on id only)', () => {
+      expect(migrationSql).toContain('pg_attribute')
+      expect(migrationSql).toContain("format_type(a.atttypid, a.atttypmod), a.attnotnull")
+      expect(migrationSql).toContain("c.contype = 'p'")
     })
 
-    it('does not overwrite existing archive table', () => {
-      expect(migrationSql).toContain('create table if not exists public.public_comment_rate_limits_legacy_archive_')
+    it('archives a non-conforming table by renaming it, never by copying or dropping data', () => {
+      expect(migrationSql).toMatch(/alter table public\.public_comment_rate_limits rename to %I/)
+      expect(migrationSql).not.toMatch(/create table if not exists public\.public_comment_rate_limits_legacy_archive/i)
+      expect(migrationSql).not.toMatch(/drop table/i)
+      expect(migrationSql).not.toMatch(/truncate/i)
+      expect(migrationSql).not.toMatch(/drop column/i)
+      expect(migrationSql).not.toMatch(/delete from public\.public_comment_rate_limits_legacy/i)
     })
 
-    it('conditionally adds id column', () => {
-      expect(migrationSql).toContain("column_name = 'id'")
-      expect(migrationSql).toContain('add column id uuid')
+    it('uses a unique archive name so a collision fails loudly instead of skipping', () => {
+      expect(migrationSql).toContain("to_char(clock_timestamp(), 'YYYYMMDDHH24MISS')")
+      expect(migrationSql).toContain('md5(random()::text)')
     })
 
-    it('conditionally adds token_hash column', () => {
-      expect(migrationSql).toContain("column_name = 'token_hash'")
-      expect(migrationSql).toContain('add column token_hash text not null default')
+    it('frees the primary-key name before creating the new table and locks the archive down', () => {
+      expect(migrationSql).toContain('rename constraint')
+      expect(migrationSql).toMatch(/enable row level security/)
+      expect(migrationSql).toMatch(/revoke all on public\.%I from public, anon, authenticated/)
     })
 
-    it('conditionally adds sender_hash column', () => {
-      expect(migrationSql).toContain("column_name = 'sender_hash'")
-      expect(migrationSql).toContain('add column sender_hash text not null default')
+    it('creates the new table with id uuid primary key default gen_random_uuid()', () => {
+      expect(migrationSql).toContain('id uuid primary key default gen_random_uuid()')
     })
 
-    it('conditionally adds created_at column', () => {
-      expect(migrationSql).toContain("column_name = 'created_at'")
-      expect(migrationSql).toContain('add column created_at timestamptz not null default')
-    })
-
-    it('adds primary key if none exists', () => {
-      expect(migrationSql).toContain("constraint_type = 'PRIMARY KEY'")
-      expect(migrationSql).toContain('add primary key (id)')
-    })
-
-    it('drops legacy count column only after new columns exist', () => {
-      const addTokenHashIdx = migrationSql.indexOf("add column token_hash text not null default")
-      const dropCountIdx = migrationSql.indexOf('drop column if exists count')
-      expect(dropCountIdx).toBeGreaterThan(addTokenHashIdx)
-    })
-
-    it('drops legacy window_start column', () => {
-      expect(migrationSql).toContain('drop column if exists window_start')
-    })
-
-    it('drops legacy updated_at column', () => {
-      expect(migrationSql).toContain('drop column if exists updated_at')
-    })
-
-    it('does not silently destroy legacy data without archiving', () => {
-      const archiveIdx = migrationSql.indexOf('public_comment_rate_limits_legacy_archive_')
-      const dropCountIdx = migrationSql.indexOf('drop column if exists count')
-      expect(dropCountIdx).toBeGreaterThan(archiveIdx)
-    })
-  })
-
-  describe('Existing complete new schema (idempotent)', () => {
-    it('does not fail when table already exists', () => {
-      expect(migrationSql).toContain('create table if not exists public.public_comment_rate_limits')
-    })
-
-    it('does not add duplicate columns', () => {
-      expect(migrationSql).toContain('if not exists (')
-      expect(migrationSql).toContain('select 1 from information_schema.columns')
-      expect(migrationSql).toContain("and column_name = 'id'")
-      expect(migrationSql).toContain("and column_name = 'token_hash'")
-      expect(migrationSql).toContain("and column_name = 'sender_hash'")
-      expect(migrationSql).toContain("and column_name = 'created_at'")
-    })
-
-    it('does not add duplicate primary key', () => {
-      expect(migrationSql).toContain("constraint_type = 'PRIMARY KEY'")
-    })
-  })
-
-  describe('Archive table safety', () => {
-    it('uses IF NOT EXISTS for archive table to prevent overwrite', () => {
-      expect(migrationSql).toContain('create table if not exists public.public_comment_rate_limits_legacy_archive_')
-    })
-
-    it('uses timestamped archive name', () => {
-      expect(migrationSql).toContain('to_char(now(),')
+    it('does not rely on adding a nullable id column to existing rows', () => {
+      expect(migrationSql).not.toMatch(/add column id uuid;/)
     })
   })
 
@@ -236,28 +186,16 @@ describe('Migration 003 — public_comment_rate_limits schema migration', () => 
     })
   })
 
-  describe('Migration ordering (002 → 003 interaction)', () => {
-    it('is idempotent if migration 002 already applied the new schema', () => {
-      // CREATE TABLE IF NOT EXISTS is a no-op when table exists with new schema
-      expect(migrationSql).toContain('create table if not exists public.public_comment_rate_limits')
-      // Conditional column adds are no-ops when columns already exist
-      expect(migrationSql).toContain('if not exists (')
-      expect(migrationSql).toContain('select 1 from information_schema.columns')
-      // Index creation is idempotent with IF NOT EXISTS
-      expect(migrationSql).toContain('create index if not exists public_comment_rate_limits_token_created_idx')
-      expect(migrationSql).toContain('create index if not exists public_comment_rate_limits_token_sender_created_idx')
+
+  describe('Migration ordering (002 -> 003)', () => {
+    it('002 guards its index creation so a legacy table does not abort the chain', () => {
+      const m002 = readFileSync('supabase/migrations/202612050002_public_comment_security_fixes.sql', 'utf-8')
+      expect(m002).toMatch(/information_schema\.columns[\s\S]*column_name in \('token_hash', 'sender_hash', 'created_at'\)/)
     })
 
-    it('can run independently if migration 002 was never applied', () => {
-      // Creates table from scratch with all required columns
-      expect(migrationSql).toContain('id uuid primary key default gen_random_uuid()')
-      expect(migrationSql).toContain('token_hash text not null')
-      expect(migrationSql).toContain('sender_hash text not null')
-      expect(migrationSql).toContain('created_at timestamptz not null default now()')
-      // Creates indexes after columns exist
-      const tableIdx = migrationSql.indexOf('create table if not exists public.public_comment_rate_limits')
-      const indexIdx = migrationSql.indexOf('create index if not exists public_comment_rate_limits_token_created_idx')
-      expect(indexIdx).toBeGreaterThan(tableIdx)
+    it('003 can run with or without 002 applied', () => {
+      expect(migrationSql).toContain('create or replace function public.check_and_increment_comment_rate_limit')
+      expect(migrationSql).toContain('create table if not exists public.public_comment_rate_limits')
     })
   })
 })

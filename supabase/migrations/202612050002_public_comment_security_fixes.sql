@@ -28,10 +28,22 @@ create table if not exists public.public_comment_rate_limits (
   sender_hash text not null,
   created_at timestamptz not null default now()
 );
-create index if not exists public_comment_rate_limits_token_created_idx
-  on public.public_comment_rate_limits(token_hash, created_at);
-create index if not exists public_comment_rate_limits_token_sender_created_idx
-  on public.public_comment_rate_limits(token_hash, sender_hash, created_at);
+-- Indexes are created only when the table already has the event schema. A legacy
+-- table (count/window_start) is converted by migration 003, which creates them.
+do $$
+begin
+  if (
+    select count(*) from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'public_comment_rate_limits'
+      and column_name in ('token_hash', 'sender_hash', 'created_at')
+  ) = 3 then
+    create index if not exists public_comment_rate_limits_token_created_idx
+      on public.public_comment_rate_limits(token_hash, created_at);
+    create index if not exists public_comment_rate_limits_token_sender_created_idx
+      on public.public_comment_rate_limits(token_hash, sender_hash, created_at);
+  end if;
+end $$;
 
 alter table public.public_comment_rate_limits enable row level security;
 drop policy if exists public_comment_rate_limits_all on public.public_comment_rate_limits;
