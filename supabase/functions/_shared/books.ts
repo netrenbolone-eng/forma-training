@@ -104,6 +104,7 @@ export async function embedTexts(texts: string[]): Promise<number[][] | null> {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ input: texts, model }),
+      signal: AbortSignal.timeout(15_000),
     })
     if (!response.ok) return null
     const payload = await response.json()
@@ -125,6 +126,7 @@ export async function chatComplete(messages: Array<{ role: string; content: stri
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ model, messages, temperature: 0.3 }),
+      signal: AbortSignal.timeout(45_000),
     })
     if (!response.ok) return null
     const payload = await response.json()

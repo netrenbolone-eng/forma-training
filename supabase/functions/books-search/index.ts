@@ -1,4 +1,5 @@
-import { adminClient, jsonResponse, preflight, requireAppSession, embedTexts } from '../_shared/auth.ts'
+import { adminClient, failureResponse, jsonResponse, preflight, requireAppSession } from '../_shared/auth.ts'
+import { embedTexts } from '../_shared/books.ts'
 
 Deno.serve(async (req) => {
   const options = preflight(req)
@@ -40,6 +41,6 @@ Deno.serve(async (req) => {
 
     return jsonResponse({ results, count: results.length })
   } catch (error) {
-    return jsonResponse({ error: error instanceof Error ? error.message : 'SEARCH_FAILED' }, 400)
+    return failureResponse(error, 'SEARCH_FAILED')
   }
 })

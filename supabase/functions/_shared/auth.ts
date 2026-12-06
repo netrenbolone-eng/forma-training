@@ -104,6 +104,19 @@ export function errorStatus(error: unknown): number {
   return 400
 }
 
+const SAFE_ERROR_CODES = new Set([
+  'AUTH_REQUIRED', 'AUTH_INVALID', 'APP_SESSION_MISSING', 'LINK_MISSING', 'PARENT_LINK_MISSING',
+  'OWNER_CHAIN_INVALID', 'ACCESS_DISABLED', 'ACCESS_EXPIRED', 'ROLE_NOT_ALLOWED',
+])
+
+// Known access errors keep their code and status; anything else (SQL, network, parser errors)
+// is replaced by a generic code so internal messages never reach the client.
+export function failureResponse(error: unknown, fallbackCode: string): Response {
+  const message = error instanceof Error ? error.message : ''
+  if (SAFE_ERROR_CODES.has(message)) return jsonResponse({ error: message }, errorStatus(error))
+  return jsonResponse({ error: fallbackCode }, 500)
+}
+
 const RATE_LIMIT_WINDOW_MS = 60_000
 const RATE_LIMIT_MAX = 30
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>()
