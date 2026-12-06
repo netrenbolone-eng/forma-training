@@ -1,14 +1,29 @@
 import { adminClient, jsonResponse, preflight, sha256 } from '../_shared/auth.ts'
 
-Deno.serve(async (req) => {
-  const options = preflight(req)
-  if (options) return options
-  if (req.method !== 'GET') return jsonResponse({ error: 'METHOD_NOT_ALLOWED' }, 405)
+// The web client calls functions.invoke('program-public', { body: { token } }), which is a POST.
+// GET ?token= is kept for direct links/backward compatibility. POST keeps the token out of URLs and logs.
+async function readToken(req: Request): Promise<string | null> {
+  if (req.method === 'GET') return new URL(req.url).searchParams.get('token') ?? ''
+  if (req.method === 'POST') {
+    try {
+      const body = await req.json()
+      return typeof body?.token === 'string' ? body.token : ''
+    } catch {
+      return null
+    }
+  }
+  return null
+}
 
-  const admin = adminClient()
+export async function handlePublicProgramRequest(
+  req: Request,
+  admin: ReturnType<typeof adminClient>
+): Promise<Response> {
+  if (req.method !== 'GET' && req.method !== 'POST') return jsonResponse({ error: 'METHOD_NOT_ALLOWED' }, 405)
+
   try {
-    const url = new URL(req.url)
-    const token = url.searchParams.get('token') ?? ''
+    const token = await readToken(req)
+    if (token === null) return jsonResponse({ error: 'INVALID_JSON' }, 400)
     if (!token) return jsonResponse({ error: 'TOKEN_REQUIRED' }, 400)
     if (token.length < 8 || token.length > 128) {
       return jsonResponse({ error: 'INVALID_TOKEN' }, 400)
@@ -44,7 +59,7 @@ Deno.serve(async (req) => {
     const { data: items, error: itemsError } = dayIds.length
       ? await admin
           .from('program_items')
-          .select('id, exercise_id, sets, reps_from, reps_to, target_weight_kg, rest_seconds, tempo, rpe, rir, instruction, video_url, comment, sort_order')
+          .select('id, program_day_id, exercise_id, sets, reps_from, reps_to, target_weight_kg, rest_seconds, tempo, rpe, rir, instruction, video_url, comment, sort_order')
           .in('program_day_id', dayIds)
           .order('sort_order', { ascending: true })
       : { data: [], error: null }
@@ -95,7 +110,6 @@ Deno.serve(async (req) => {
 
     return jsonResponse({
       program: {
-        id: program.id,
         title: program.title,
         description: program.description ?? null,
         version: program.version,
@@ -109,7 +123,15 @@ Deno.serve(async (req) => {
         createdAt: c.created_at,
       })),
     })
-  } catch (error) {
+  } catch {
     return jsonResponse({ error: 'PUBLIC_PROGRAM_FAILED' }, 500)
   }
-})
+}
+
+if (typeof Deno !== 'undefined') {
+  Deno.serve(async (req: Request) => {
+    const options = preflight(req)
+    if (options) return options
+    return handlePublicProgramRequest(req, adminClient())
+  })
+}

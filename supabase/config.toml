@@ -30,3 +30,6 @@ verify_jwt = true
 
 [functions.device-reset]
 verify_jwt = true
+
+[functions.public-link]
+verify_jwt = true

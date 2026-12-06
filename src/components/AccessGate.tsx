@@ -23,6 +23,17 @@ function routeAccess() {
   }
 }
 
+// Only http(s) links are rendered in the public view; javascript:/data: URLs are never made clickable.
+function isHttpUrl(value: string | null | undefined): value is string {
+  if (!value) return false
+  try {
+    const { protocol } = new URL(value)
+    return protocol === 'https:' || protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 export function AccessGate() {
   const [access, setAccess] = useState<GateState>({ status: 'loading' })
   const [token, setToken] = useState(() => routeAccess().token)
@@ -163,7 +174,6 @@ export function AccessGate() {
 
   if (publicRoute && publicProgram) {
     const program = publicProgram.program as {
-      id: string
       title: string
       description: string | null
       version: number
@@ -227,7 +237,7 @@ export function AccessGate() {
                     {item.restSeconds && <span>{t('program.rest')}: {item.restSeconds}с</span>}
                   </div>
                   {item.instruction && <p className="muted">{item.instruction}</p>}
-                  {item.videoUrl && (
+                  {isHttpUrl(item.videoUrl) && (
                     <a href={item.videoUrl} target="_blank" rel="noreferrer" className="muted">
                       {t('program.video')}
                     </a>
